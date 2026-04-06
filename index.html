@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Scam Harbor | Community Scam Awareness</title>
+    <meta
+      name="description"
+      content="A community-centered app concept for sharing scam warnings, social engineering red flags, and trusted safety guidance."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="hero">
+        <nav class="topbar">
+          <div class="brand">
+            <span class="brand-mark">SH</span>
+            <div>
+              <p class="brand-name">Scam Harbor</p>
+              <p class="brand-tag">Community scam awareness</p>
+            </div>
+          </div>
+          <a class="nav-link" href="#reporting">Reporting Guide</a>
+        </nav>
+
+        <div class="hero-grid">
+          <section class="hero-copy">
+            <p class="eyebrow">Built for everyday people, not only analysts</p>
+            <h1>Share scam warnings before someone else gets pulled in.</h1>
+            <p class="hero-text">
+              Scam Harbor is a community-serving application concept for
+              reporting suspicious messages, learning common social engineering
+              patterns, and helping neighbors recognize red flags quickly.
+            </p>
+            <div class="hero-actions">
+              <a class="button button-primary" href="#feed">Explore Live Cases</a>
+              <a class="button button-secondary" href="#learn">Learn the Patterns</a>
+            </div>
+            <ul class="hero-points">
+              <li>Plain-language explanations instead of threat intel jargon</li>
+              <li>Community submissions reviewed with trust labels</li>
+              <li>Action steps for what to do next, not just what happened</li>
+            </ul>
+          </section>
+
+          <aside class="hero-panel">
+            <div class="signal-card">
+              <p class="signal-kicker">Today&apos;s focus</p>
+              <h2>Most reported tactic</h2>
+              <p class="signal-title">Urgent account recovery scams on Instagram</p>
+              <p class="signal-meta">
+                Attackers are pretending to be platform support and pushing
+                victims to share verification codes or backup email access.
+              </p>
+              <div class="signal-metrics">
+                <div>
+                  <span class="metric-label">Community reports</span>
+                  <strong>34</strong>
+                </div>
+                <div>
+                  <span class="metric-label">Reviewed</span>
+                  <strong>22</strong>
+                </div>
+                <div>
+                  <span class="metric-label">High confidence</span>
+                  <strong>16</strong>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </header>
+
+      <main>
+        <section class="section" id="feed">
+          <div class="section-heading feed-heading">
+            <div>
+              <p class="eyebrow">Community warning feed</p>
+              <h2>Recent scam signals</h2>
+            </div>
+            <div class="feed-tools">
+              <div class="chip-row" id="category-filters"></div>
+              <label class="search">
+                <span class="sr-only">Search reports</span>
+                <input
+                  id="search-input"
+                  type="search"
+                  placeholder="Search by platform, tactic, or keyword"
+                />
+              </label>
+            </div>
+          </div>
+
+          <div id="report-feed" class="report-grid" aria-live="polite"></div>
+        </section>
+
+        <section class="section learn-grid" id="learn">
+          <div class="section-heading stacked">
+            <p class="eyebrow">Education first</p>
+            <h2>Patterns people can learn in minutes</h2>
+            <p>
+              The app should help people identify behavior patterns instead of
+              memorizing one-off examples. That makes the education more useful
+              when scammers change names, logos, or scripts.
+            </p>
+          </div>
+
+          <div id="pattern-grid" class="pattern-grid"></div>
+        </section>
+
+        <section class="section response-section">
+          <div class="response-card">
+            <div class="section-heading stacked">
+              <p class="eyebrow">Response checklist</p>
+              <h2>What a user should do after a suspicious message</h2>
+            </div>
+            <ol id="response-steps" class="response-list"></ol>
+          </div>
+
+          <div class="trust-card" id="reporting">
+            <div class="section-heading stacked">
+              <p class="eyebrow">Safer reporting flow</p>
+              <h2>How reports should be handled</h2>
+            </div>
+            <ul class="trust-list">
+              <li>Strip personal data before publishing screenshots.</li>
+              <li>Show a review state: unreviewed, community-confirmed, or moderator-confirmed.</li>
+              <li>Separate factual observations from user opinions.</li>
+              <li>Include a clear "do not retaliate" notice for reported accounts.</li>
+              <li>Offer quick links to official platform reporting pages and password reset help.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="section roadmap-section">
+          <div class="section-heading stacked">
+            <p class="eyebrow">MVP scope</p>
+            <h2>What to build first</h2>
+          </div>
+          <div id="roadmap-grid" class="roadmap-grid"></div>
+        </section>
+      </main>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
