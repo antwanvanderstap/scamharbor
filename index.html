@@ -88,12 +88,35 @@
 
           <div class="checker-layout">
             <div class="checker-input-area">
-              <label class="sr-only" for="message-input">Paste suspected scam message</label>
+              <div
+                id="drop-zone"
+                class="drop-zone"
+                role="button"
+                tabindex="0"
+                aria-label="Upload a screenshot — click or drag and drop an image here"
+              >
+                <input id="image-input" type="file" accept="image/*" class="sr-only" aria-hidden="true" />
+                <div class="drop-zone-inner" id="drop-prompt">
+                  <div class="drop-icon" aria-hidden="true">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                  </div>
+                  <p class="drop-label">Drop a screenshot here, or <span class="drop-link">browse files</span></p>
+                  <p class="drop-hint">JPG, PNG, WEBP — stays in your browser, never uploaded</p>
+                </div>
+                <div id="image-preview-wrap" class="image-preview-wrap hidden">
+                  <img id="image-preview" class="image-preview" alt="Uploaded screenshot preview" />
+                  <button id="remove-image-btn" class="remove-image-btn" type="button" aria-label="Remove image">&#x2715;</button>
+                </div>
+              </div>
+
+              <p class="privacy-note" id="privacy-note" aria-live="polite"></p>
+
+              <label class="sr-only" for="message-input">Paste or type the message text (optional if uploading a screenshot)</label>
               <textarea
                 id="message-input"
                 class="message-textarea"
-                placeholder="Paste the message here — for example, a DM, email, or text you received and want to check…"
-                rows="7"
+                placeholder="Paste the message text here too — or just type what you can read in the screenshot…"
+                rows="5"
               ></textarea>
               <div class="checker-actions">
                 <button id="analyse-btn" class="button button-primary" type="button">Analyse message</button>

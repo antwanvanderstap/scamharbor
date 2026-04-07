@@ -215,9 +215,9 @@ function analyseMessage(text) {
   return { risk, signals: found, category };
 }
 
-function renderCheckerResult(text) {
+function renderCheckerResult(text, hasImage = false) {
   const result = document.getElementById("checker-result");
-  if (!text.trim()) {
+  if (!text.trim() && !hasImage) {
     result.classList.add("hidden");
     return;
   }
@@ -237,12 +237,17 @@ function renderCheckerResult(text) {
     ? signals.map((s) => `<span class="badge">${s}</span>`).join("")
     : `<span class="badge">None detected</span>`;
 
+  const imageNote = hasImage && !text.trim()
+    ? `<div class="result-row"><p class="result-row-label">Screenshot received</p><p class="result-summary" style="margin:0">No text was provided alongside the image, so signal detection was skipped. Add the message text below the image to get a full analysis.</p></div>`
+    : "";
+
   result.innerHTML = `
     <div class="result-risk ${riskClasses[risk]}">
       <p class="eyebrow">Risk assessment</p>
       <p class="result-risk-label">${riskLabels[risk]}</p>
       <p class="result-summary">${riskSummaries[risk]}</p>
     </div>
+    ${imageNote}
     ${category ? `<div class="result-row"><p class="result-row-label">Possible type</p><span class="pill">${category}</span></div>` : ""}
     <div class="result-row">
       <p class="result-row-label">Warning signals found</p>
@@ -258,14 +263,114 @@ function renderCheckerResult(text) {
 const analyseBtn = document.getElementById("analyse-btn");
 const clearBtn = document.getElementById("clear-btn");
 const messageInput = document.getElementById("message-input");
+const dropZone = document.getElementById("drop-zone");
+const imageInput = document.getElementById("image-input");
+const dropPrompt = document.getElementById("drop-prompt");
+const imagePreviewWrap = document.getElementById("image-preview-wrap");
+const imagePreview = document.getElementById("image-preview");
+const removeImageBtn = document.getElementById("remove-image-btn");
+const privacyNote = document.getElementById("privacy-note");
+
+const personalDataPatterns = [
+  /\b\d{3}[-.\s]?\d{3}[-.\s]?\d{4}\b/,          // phone numbers
+  /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i, // email addresses
+  /\b\d{9,}\b/,                                   // long number sequences (account/SSN)
+  /\b\d{1,5}\s+\w[\w\s]+(?:street|st|avenue|ave|road|rd|lane|ln|drive|dr|blvd)\b/i // addresses
+];
+
+function loadImage(file) {
+  if (!file || !file.type.startsWith("image/")) return;
+
+  const url = URL.createObjectURL(file);
+  imagePreview.src = url;
+  imagePreview.onload = () => URL.revokeObjectURL(url);
+
+  dropPrompt.classList.add("hidden");
+  imagePreviewWrap.classList.remove("hidden");
+  dropZone.classList.add("has-image");
+
+  checkImageForPersonalData(file);
+}
+
+function checkImageForPersonalData(file) {
+  // Warn based on filename patterns; a real version would use OCR here
+  const name = file.name.toLowerCase();
+  const likelyScreenshot = /screenshot|screen.?shot|snap|capture|whatsapp|signal|imessage/i.test(name);
+
+  if (likelyScreenshot) {
+    privacyNote.textContent = "Heads up: screenshots sometimes contain your name, phone number, or account details. Before sharing this image publicly, crop or blur any personal information.";
+    privacyNote.classList.add("privacy-note--warn");
+  } else {
+    privacyNote.textContent = "Image loaded. If it contains personal details (phone numbers, email addresses, full name), blur those before sharing anywhere publicly.";
+    privacyNote.classList.remove("privacy-note--warn");
+  }
+}
+
+function clearImage() {
+  imageInput.value = "";
+  imagePreview.src = "";
+  dropPrompt.classList.remove("hidden");
+  imagePreviewWrap.classList.add("hidden");
+  dropZone.classList.remove("has-image", "drag-over");
+  privacyNote.textContent = "";
+  privacyNote.classList.remove("privacy-note--warn");
+}
+
+dropZone.addEventListener("click", (e) => {
+  if (e.target === removeImageBtn) return;
+  imageInput.click();
+});
+
+dropZone.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    imageInput.click();
+  }
+});
+
+imageInput.addEventListener("change", () => {
+  loadImage(imageInput.files[0]);
+});
+
+dropZone.addEventListener("dragover", (e) => {
+  e.preventDefault();
+  dropZone.classList.add("drag-over");
+});
+
+dropZone.addEventListener("dragleave", (e) => {
+  if (!dropZone.contains(e.relatedTarget)) {
+    dropZone.classList.remove("drag-over");
+  }
+});
+
+dropZone.addEventListener("drop", (e) => {
+  e.preventDefault();
+  dropZone.classList.remove("drag-over");
+  const file = e.dataTransfer.files[0];
+  if (file) loadImage(file);
+});
+
+removeImageBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  clearImage();
+});
 
 analyseBtn.addEventListener("click", () => {
-  renderCheckerResult(messageInput.value);
+  const hasImage = !imagePreviewWrap.classList.contains("hidden");
+  const hasText = messageInput.value.trim().length > 0;
+
+  if (!hasImage && !hasText) {
+    messageInput.focus();
+    return;
+  }
+
+  renderCheckerResult(messageInput.value, hasImage);
   clearBtn.classList.remove("hidden");
 });
 
 clearBtn.addEventListener("click", () => {
   messageInput.value = "";
+  clearImage();
   document.getElementById("checker-result").classList.add("hidden");
   clearBtn.classList.add("hidden");
 });
