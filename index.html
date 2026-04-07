@@ -79,6 +79,32 @@
       </header>
 
       <main>
+        <section class="section" id="check">
+          <div class="section-heading stacked">
+            <p class="eyebrow">Message checker</p>
+            <h2>Does this message look like a scam?</h2>
+            <p>Paste the suspicious text below. The checker looks for common warning signs and tells you what to watch out for.</p>
+          </div>
+
+          <div class="checker-layout">
+            <div class="checker-input-area">
+              <label class="sr-only" for="message-input">Paste suspected scam message</label>
+              <textarea
+                id="message-input"
+                class="message-textarea"
+                placeholder="Paste the message here — for example, a DM, email, or text you received and want to check…"
+                rows="7"
+              ></textarea>
+              <div class="checker-actions">
+                <button id="analyse-btn" class="button button-primary" type="button">Analyse message</button>
+                <button id="clear-btn" class="button button-secondary hidden" type="button">Clear</button>
+              </div>
+            </div>
+
+            <div id="checker-result" class="checker-result hidden" aria-live="polite"></div>
+          </div>
+        </section>
+
         <section class="section" id="feed">
           <div class="section-heading feed-heading">
             <div>

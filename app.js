@@ -138,6 +138,138 @@ const roadmapItems = [
   }
 ];
 
+const scamSignals = [
+  {
+    label: "Urgency",
+    patterns: [/urgent/i, /act now/i, /immediately/i, /within \d+ hours?/i, /expires? (today|soon|tonight)/i, /limited time/i, /last chance/i, /don'?t delay/i, /respond (now|immediately|asap)/i, /time.sensitive/i, /deadline/i, /running out/i]
+  },
+  {
+    label: "Credential theft",
+    patterns: [/verification code/i, /one.time (code|password|pin)/i, /otp/i, /send (me |us )?(the )?code/i, /enter (your )?password/i, /confirm (your )?login/i, /share (your )?(code|password|pin)/i, /backup (code|email|phone)/i]
+  },
+  {
+    label: "Account threat",
+    patterns: [/account (will be |is |has been )?(suspended|banned|closed|deleted|terminated)/i, /violat(e|ed|ion)/i, /legal action/i, /unauthori[sz]ed access/i, /your account (is|has) been/i, /you have been reported/i]
+  },
+  {
+    label: "Money request",
+    patterns: [/send (money|funds|payment|cash)/i, /wire transfer/i, /gift card/i, /pay (a |the )?(small |processing |release |handling )?fee/i, /advance (fee|payment)/i, /investment opportunity/i, /cryptocurrency/i, /bitcoin/i, /zelle|cashapp|venmo|paypal/i]
+  },
+  {
+    label: "Impersonation",
+    patterns: [/support (team|agent|staff|representative)/i, /customer (care|service|support)/i, /official (account|team|page|representative)/i, /we are (from|contacting you from)/i, /on behalf of/i, /helpdesk/i, /technical (team|support|department)/i]
+  },
+  {
+    label: "Off-platform pressure",
+    patterns: [/move to (whatsapp|telegram|signal|email|text)/i, /contact (me|us) (on|via|at|through) (whatsapp|telegram|signal|gmail|yahoo)/i, /reply (to this email|off.platform)/i, /text me at/i, /call me at/i, /message me on/i]
+  },
+  {
+    label: "Too good to be true",
+    patterns: [/you('ve| have) won/i, /congratulations/i, /you('ve| have) been selected/i, /claim (your )?(prize|reward|winnings|gift)/i, /free (money|iphone|gift|reward)/i, /lottery/i, /giveaway/i, /you are (a )?winner/i, /exclusive offer/i]
+  },
+  {
+    label: "Link manipulation",
+    patterns: [/click (here|this link|below)/i, /bit\.ly|tinyurl|t\.co\/|goo\.gl/i, /login (here|at this link)/i, /verify (here|your account) (at|via|through)/i, /open (this|the) link/i]
+  },
+  {
+    label: "Personal data request",
+    patterns: [/social security/i, /national insurance/i, /date of birth/i, /mother'?s maiden/i, /full name and address/i, /id (number|card)/i, /passport (number|details)/i, /bank (account|details|information)/i, /credit card (number|details)/i]
+  },
+  {
+    label: "Isolation tactic",
+    patterns: [/don'?t (tell|mention|share|discuss) (this|it) with/i, /keep this (private|between us|confidential|secret)/i, /don'?t contact (the |your )?(police|bank|family|friends)/i, /no one else should know/i]
+  }
+];
+
+const categoryGuess = [
+  { category: "Account takeover", signals: ["Credential theft", "Account threat", "Impersonation"] },
+  { category: "Payment fraud", signals: ["Money request", "Urgency", "Too good to be true"] },
+  { category: "Impersonation", signals: ["Impersonation", "Account threat"] },
+  { category: "Crypto giveaway scam", signals: ["Too good to be true", "Money request"] },
+  { category: "Fake business outreach", signals: ["Off-platform pressure", "Link manipulation"] },
+  { category: "Relationship manipulation", signals: ["Isolation tactic", "Money request"] }
+];
+
+function analyseMessage(text) {
+  const found = scamSignals
+    .filter(({ patterns }) => patterns.some((rx) => rx.test(text)))
+    .map(({ label }) => label);
+
+  if (!found.length) {
+    return { risk: "low", signals: [], category: null };
+  }
+
+  let risk = "medium";
+  if (found.length >= 4) risk = "high";
+  if (found.includes("Credential theft") || found.includes("Money request") || found.includes("Personal data request")) {
+    risk = found.length >= 2 ? "high" : "medium";
+  }
+
+  let category = null;
+  let bestScore = 0;
+  for (const { category: cat, signals } of categoryGuess) {
+    const score = signals.filter((s) => found.includes(s)).length;
+    if (score > bestScore) { bestScore = score; category = cat; }
+  }
+
+  return { risk, signals: found, category };
+}
+
+function renderCheckerResult(text) {
+  const result = document.getElementById("checker-result");
+  if (!text.trim()) {
+    result.classList.add("hidden");
+    return;
+  }
+
+  const { risk, signals, category } = analyseMessage(text);
+  result.classList.remove("hidden");
+
+  const riskLabels = { high: "High risk", medium: "Watch closely", low: "Looks okay" };
+  const riskClasses = { high: "risk-high", medium: "risk-medium", low: "risk-low" };
+  const riskSummaries = {
+    high: "This message contains several warning signs that are common in scams. Do not act on it, click any links, or share personal information.",
+    medium: "This message shows some patterns that scammers use. Pause and verify independently before responding.",
+    low: "No clear scam signals were detected, but always stay cautious with unexpected messages."
+  };
+
+  const signalHTML = signals.length
+    ? signals.map((s) => `<span class="badge">${s}</span>`).join("")
+    : `<span class="badge">None detected</span>`;
+
+  result.innerHTML = `
+    <div class="result-risk ${riskClasses[risk]}">
+      <p class="eyebrow">Risk assessment</p>
+      <p class="result-risk-label">${riskLabels[risk]}</p>
+      <p class="result-summary">${riskSummaries[risk]}</p>
+    </div>
+    ${category ? `<div class="result-row"><p class="result-row-label">Possible type</p><span class="pill">${category}</span></div>` : ""}
+    <div class="result-row">
+      <p class="result-row-label">Warning signals found</p>
+      <div class="report-tags">${signalHTML}</div>
+    </div>
+    <div class="result-action">
+      <strong>What to do next</strong>
+      <p>Stop responding. Do not click any links or share codes. Verify through the official platform or organisation directly. If money or personal data was already shared, contact your bank and report the incident.</p>
+    </div>
+  `;
+}
+
+const analyseBtn = document.getElementById("analyse-btn");
+const clearBtn = document.getElementById("clear-btn");
+const messageInput = document.getElementById("message-input");
+
+analyseBtn.addEventListener("click", () => {
+  renderCheckerResult(messageInput.value);
+  clearBtn.classList.remove("hidden");
+});
+
+clearBtn.addEventListener("click", () => {
+  messageInput.value = "";
+  document.getElementById("checker-result").classList.add("hidden");
+  clearBtn.classList.add("hidden");
+});
+
 const reportFeed = document.getElementById("report-feed");
 const filterBar = document.getElementById("category-filters");
 const searchInput = document.getElementById("search-input");
