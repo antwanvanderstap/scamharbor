@@ -202,6 +202,14 @@ const scamSignals = [
   {
     label: "Isolation tactic",
     patterns: [/don'?t (tell|mention|share|discuss) (this|it) with/i, /keep this (private|between us|confidential|secret)/i, /don'?t contact (the |your )?(police|bank|family|friends)/i, /no one else should know/i]
+  },
+  {
+    label: "Unsolicited contact",
+    patterns: [/who (is this|are you)\?/i, /wrong number/i, /how did you get (my number|this)/i, /do i know you/i, /did you mean to (text|message)/i]
+  },
+  {
+    label: "Appearance flattery",
+    patterns: [/you (look|are|seem) (so |very |really )?(cute|beautiful|pretty|handsome|gorgeous|sexy|attractive)/i, /looking (good|great|beautiful|cute|hot|gorgeous)/i, /you'?re (so |very )?(cute|beautiful|pretty|gorgeous|attractive)/i, /beautiful (girl|woman|lady|profile|photo|pic)/i]
   }
 ];
 
@@ -211,7 +219,7 @@ const categoryGuess = [
   { category: "Impersonation", signals: ["Impersonation", "Account threat"] },
   { category: "Crypto giveaway scam", signals: ["Too good to be true", "Money request"] },
   { category: "Fake business outreach", signals: ["Off-platform pressure", "Link manipulation"] },
-  { category: "Relationship manipulation", signals: ["Isolation tactic", "Money request"] }
+  { category: "Relationship manipulation", signals: ["Isolation tactic", "Money request", "Appearance flattery", "Unsolicited contact"] }
 ];
 
 function analyseMessage(text) {
@@ -273,7 +281,7 @@ function renderCheckerResult(text, hasImage = false) {
     .map((c) => `<option value="${c.slug}" ${category === c.name ? "selected" : ""}>${c.name}</option>`)
     .join("");
 
-  const submitSection = risk !== "low" ? `
+  const submitSection = `
     <div class="submit-section" id="submit-section">
       <p class="eyebrow">Report to community</p>
       <p class="result-row-label" style="margin:0 0 0.8rem">Help warn others by submitting this to ScamHarbor. It goes into a moderation queue and is only published after review.</p>
@@ -316,7 +324,7 @@ function renderCheckerResult(text, hasImage = false) {
       <button id="submit-report-btn" class="button button-primary" type="button">Submit report</button>
       <div id="submit-status" aria-live="polite"></div>
     </div>
-  ` : "";
+  `;
 
   result.innerHTML = `
     <div class="result-risk ${riskClasses[risk]}">
@@ -337,10 +345,8 @@ function renderCheckerResult(text, hasImage = false) {
     ${submitSection}
   `;
 
-  if (risk !== "low") {
-    document.getElementById("submit-report-btn")
-      .addEventListener("click", () => handleSubmit(text, signals));
-  }
+  document.getElementById("submit-report-btn")
+    .addEventListener("click", () => handleSubmit(text, signals));
 }
 
 const analyseBtn = document.getElementById("analyse-btn");
