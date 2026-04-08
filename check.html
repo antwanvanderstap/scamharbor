@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Check a Message | Scam Harbor</title>
+    <meta name="description" content="Answer a few questions about a suspicious message and find out if it looks like a scam." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="hero hero--compact">
+        <nav class="topbar">
+          <div class="brand">
+            <a href="./index.html" class="brand-link">
+              <span class="brand-mark">SH</span>
+              <div>
+                <p class="brand-name">Scam Harbor</p>
+                <p class="brand-tag">Community scam awareness</p>
+              </div>
+            </a>
+          </div>
+          <a class="nav-link" href="./index.html">← Back</a>
+        </nav>
+
+        <div class="check-hero">
+          <p class="eyebrow">Message checker</p>
+          <h1 class="check-hero-title">Got a suspicious message?</h1>
+          <p class="hero-text">Answer a few questions about what you received. The checker looks for common scam patterns and tells you what to do next.</p>
+        </div>
+      </header>
+
+      <main>
+        <section class="section check-section">
+
+          <!-- Step 1: Message type -->
+          <div class="check-step" id="step-type">
+            <p class="step-label"><span class="step-num">1</span> What did you receive?</p>
+            <div class="type-grid" id="type-grid"></div>
+          </div>
+
+          <!-- Step 2: Sender details (revealed after type selection) -->
+          <div class="check-step hidden" id="step-sender">
+            <p class="step-label"><span class="step-num">2</span> Who sent it?</p>
+            <div id="sender-fields" class="sender-fields"></div>
+          </div>
+
+          <!-- Step 3: Message content (revealed after type selection) -->
+          <div class="check-step hidden" id="step-content">
+            <p class="step-label"><span class="step-num">3</span> The message</p>
+
+            <div id="upload-guide" class="upload-guide hidden"></div>
+
+            <div
+              id="drop-zone"
+              class="drop-zone"
+              role="button"
+              tabindex="0"
+              aria-label="Upload a file — click or drag and drop here"
+            >
+              <input id="file-input" type="file" class="sr-only" aria-hidden="true" />
+              <div class="drop-zone-inner" id="drop-prompt">
+                <div class="drop-icon" aria-hidden="true">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                </div>
+                <p class="drop-label">Drop a file here, or <span class="drop-link">browse</span></p>
+                <p class="drop-hint" id="drop-hint">Screenshot (JPG, PNG) — stays in your browser, never uploaded until you submit</p>
+              </div>
+              <div id="file-preview-wrap" class="image-preview-wrap hidden">
+                <img id="file-preview-img" class="image-preview" alt="Uploaded file preview" />
+                <div id="file-preview-name" class="file-preview-name hidden"></div>
+                <button id="remove-file-btn" class="remove-image-btn" type="button" aria-label="Remove file">&#x2715;</button>
+              </div>
+            </div>
+
+            <p id="file-privacy-note" class="privacy-note"></p>
+
+            <label class="submit-label" style="margin-top:0.5rem">
+              Paste the message text <span class="step-optional">(or type what you can read in the screenshot)</span>
+              <textarea
+                id="message-input"
+                class="message-textarea"
+                placeholder="Paste the message here…"
+                rows="6"
+              ></textarea>
+            </label>
+          </div>
+
+          <!-- Analyse button -->
+          <div class="check-step hidden" id="step-action">
+            <button id="analyse-btn" class="button button-primary" type="button">Analyse message</button>
+            <button id="clear-btn" class="button button-secondary hidden" type="button">Start over</button>
+          </div>
+
+          <!-- Results -->
+          <div id="check-result" class="checker-result hidden" aria-live="polite"></div>
+
+        </section>
+      </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="./check.js"></script>
+  </body>
+</html>
