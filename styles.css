@@ -705,6 +705,13 @@ h3 {
   border: 1px solid rgba(15, 124, 130, 0.2);
 }
 
+.result-risk.risk-inconclusive {
+  background: rgba(95, 90, 83, 0.08);
+  border: 1px solid rgba(95, 90, 83, 0.2);
+}
+
+.result-risk.risk-inconclusive .result-risk-label { color: var(--muted); }
+
 .result-risk-label {
   font-family: "Space Grotesk", sans-serif;
   font-size: 1.3rem;

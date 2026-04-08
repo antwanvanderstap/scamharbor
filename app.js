@@ -254,23 +254,28 @@ function renderCheckerResult(text, hasImage = false) {
     return;
   }
 
-  const { risk, signals, category } = analyseMessage(text);
+  const imageOnly = hasImage && !text.trim();
+  const { risk, signals, category } = imageOnly ? { risk: "inconclusive", signals: [], category: null } : analyseMessage(text);
   result.classList.remove("hidden");
 
-  const riskLabels = { high: "High risk", medium: "Watch closely", low: "Looks okay" };
-  const riskClasses = { high: "risk-high", medium: "risk-medium", low: "risk-low" };
+  const riskLabels   = { high: "High risk", medium: "Watch closely", low: "Looks okay", inconclusive: "Cannot assess yet" };
+  const riskClasses  = { high: "risk-high", medium: "risk-medium", low: "risk-low", inconclusive: "risk-inconclusive" };
   const riskSummaries = {
-    high: "This message contains several warning signs that are common in scams. Do not act on it, click any links, or share personal information.",
-    medium: "This message shows some patterns that scammers use. Pause and verify independently before responding.",
-    low: "No clear scam signals were detected, but always stay cautious with unexpected messages."
+    high:         "This message contains several warning signs that are common in scams. Do not act on it, click any links, or share personal information.",
+    medium:       "This message shows some patterns that scammers use. Pause and verify independently before responding.",
+    low:          "No clear scam signals were detected, but always stay cautious with unexpected messages.",
+    inconclusive: "A screenshot was uploaded but no message text was provided. The checker can only detect signals in text — paste the words from the conversation below to get a full assessment."
   };
 
   const signalHTML = signals.length
     ? signals.map((s) => `<span class="badge">${s}</span>`).join("")
     : `<span class="badge">None detected</span>`;
 
-  const imageNote = hasImage && !text.trim()
-    ? `<div class="result-row"><p class="result-row-label">Screenshot received</p><p class="result-summary" style="margin:0">No text was provided alongside the image, so signal detection was skipped. Add the message text below the image to get a full analysis.</p></div>`
+  const imageNote = imageOnly
+    ? `<div class="result-row result-row--prompt">
+        <p class="result-row-label">Next step</p>
+        <p class="result-summary" style="margin:0">Paste the text from the screenshot into the text box — even a few lines is enough for the checker to identify red flags.</p>
+       </div>`
     : "";
 
   const platformOptions = PLATFORMS
@@ -281,7 +286,7 @@ function renderCheckerResult(text, hasImage = false) {
     .map((c) => `<option value="${c.slug}" ${category === c.name ? "selected" : ""}>${c.name}</option>`)
     .join("");
 
-  const submitSection = `
+  const submitSection = risk === "low" ? "" : `
     <div class="submit-section" id="submit-section">
       <p class="eyebrow">Report to community</p>
       <p class="result-row-label" style="margin:0 0 0.8rem">Help warn others by submitting this to ScamHarbor. It goes into a moderation queue and is only published after review.</p>
@@ -345,8 +350,10 @@ function renderCheckerResult(text, hasImage = false) {
     ${submitSection}
   `;
 
-  document.getElementById("submit-report-btn")
-    .addEventListener("click", () => handleSubmit(text, signals));
+  if (risk !== "low") {
+    document.getElementById("submit-report-btn")
+      .addEventListener("click", () => handleSubmit(text, signals));
+  }
 }
 
 const analyseBtn = document.getElementById("analyse-btn");
