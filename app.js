@@ -1,3 +1,27 @@
+// ── Supabase ──────────────────────────────────────────────────────────────────
+// Replace these two values after creating your Supabase project.
+// Settings → API → Project URL and anon/public key.
+// The anon key is safe to expose here — Row Level Security enforces access.
+const SUPABASE_URL      = 'https://fahdvfrhwgyymmzhrmay.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZhaGR2ZnJod2d5eW1temhybWF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU1OTcwMjcsImV4cCI6MjA5MTE3MzAyN30.69apD0eJ4Yw6hD925kLWL_V1MRSr6JdslYy05bj9GeE';
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const PLATFORMS = [
+  'Instagram', 'Facebook', 'WhatsApp', 'TikTok', 'X (Twitter)',
+  'Discord', 'Telegram', 'Signal', 'LinkedIn', 'Snapchat',
+  'YouTube', 'Reddit', 'Email', 'SMS', 'Multiple', 'Other'
+];
+
+const SUBMIT_CATEGORIES = [
+  { name: 'Account takeover',          slug: 'account-takeover' },
+  { name: 'Fake business outreach',    slug: 'fake-business-outreach' },
+  { name: 'Payment fraud',             slug: 'payment-fraud' },
+  { name: 'Support impersonation',     slug: 'support-impersonation' },
+  { name: 'Relationship manipulation', slug: 'relationship-manipulation' },
+  { name: 'Crypto giveaway scam',      slug: 'crypto-giveaway-scam' }
+];
+
+// ── Static seed data (replaced by live DB once moderated reports exist) ───────
 const reports = [
   {
     title: "Instagram 'support' account asks for a verification code",
@@ -241,6 +265,59 @@ function renderCheckerResult(text, hasImage = false) {
     ? `<div class="result-row"><p class="result-row-label">Screenshot received</p><p class="result-summary" style="margin:0">No text was provided alongside the image, so signal detection was skipped. Add the message text below the image to get a full analysis.</p></div>`
     : "";
 
+  const platformOptions = PLATFORMS
+    .map((p) => `<option value="${p}">${p}</option>`)
+    .join("");
+
+  const categoryOptions = SUBMIT_CATEGORIES
+    .map((c) => `<option value="${c.slug}" ${category === c.name ? "selected" : ""}>${c.name}</option>`)
+    .join("");
+
+  const submitSection = risk !== "low" ? `
+    <div class="submit-section" id="submit-section">
+      <p class="eyebrow">Report to community</p>
+      <p class="result-row-label" style="margin:0 0 0.8rem">Help warn others by submitting this to ScamHarbor. It goes into a moderation queue and is only published after review.</p>
+
+      <div class="submit-fields">
+        <label class="submit-label">
+          Title
+          <input id="submit-title" class="submit-input" type="text" maxlength="255"
+            placeholder="Brief description, e.g. 'Instagram support asking for 2FA code'" />
+        </label>
+        <div class="submit-row">
+          <label class="submit-label">
+            Platform
+            <select id="submit-platform" class="submit-select">
+              <option value="">Select platform</option>
+              ${platformOptions}
+            </select>
+          </label>
+          <label class="submit-label">
+            Category
+            <select id="submit-category" class="submit-select">
+              <option value="">Select category</option>
+              ${categoryOptions}
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="consent-block">
+        <label class="consent-label">
+          <input type="checkbox" id="share-community" />
+          <span>Share with the ScamHarbor community — published after moderator review, without your name or contact details</span>
+        </label>
+        <label class="consent-label">
+          <input type="checkbox" id="share-misp" />
+          <span>Share anonymised indicators with MISP threat intelligence feeds — personal data is removed before sharing</span>
+        </label>
+      </div>
+
+      <button id="submit-report-btn" class="button button-primary" type="button">Submit report</button>
+      <div id="submit-status" aria-live="polite"></div>
+    </div>
+  ` : "";
+
   result.innerHTML = `
     <div class="result-risk ${riskClasses[risk]}">
       <p class="eyebrow">Risk assessment</p>
@@ -257,7 +334,13 @@ function renderCheckerResult(text, hasImage = false) {
       <strong>What to do next</strong>
       <p>Stop responding. Do not click any links or share codes. Verify through the official platform or organisation directly. If money or personal data was already shared, contact your bank and report the incident.</p>
     </div>
+    ${submitSection}
   `;
+
+  if (risk !== "low") {
+    document.getElementById("submit-report-btn")
+      .addEventListener("click", () => handleSubmit(text, signals));
+  }
 }
 
 const analyseBtn = document.getElementById("analyse-btn");
@@ -374,6 +457,86 @@ clearBtn.addEventListener("click", () => {
   document.getElementById("checker-result").classList.add("hidden");
   clearBtn.classList.add("hidden");
 });
+
+async function handleSubmit(messageText, detectedSignals) {
+  const statusEl  = document.getElementById("submit-status");
+  const submitBtn = document.getElementById("submit-report-btn");
+  const title     = document.getElementById("submit-title").value.trim();
+  const platform  = document.getElementById("submit-platform").value;
+  const category  = document.getElementById("submit-category").value;
+  const shareCommunity = document.getElementById("share-community").checked;
+  const shareMisp      = document.getElementById("share-misp").checked;
+
+  if (!title) {
+    statusEl.innerHTML = `<p class="submit-error">Please add a title before submitting.</p>`;
+    document.getElementById("submit-title").focus();
+    return;
+  }
+  if (!shareCommunity && !shareMisp) {
+    statusEl.innerHTML = `<p class="submit-error">Please select at least one sharing option.</p>`;
+    return;
+  }
+
+  submitBtn.disabled = true;
+  submitBtn.textContent = "Submitting…";
+  statusEl.innerHTML = "";
+
+  try {
+    // 1. Insert the report
+    const { data: report, error: reportError } = await db
+      .from("reports")
+      .insert({
+        title,
+        message_text:    messageText || null,
+        platform:        platform || null,
+        category_id:     await categoryIdFromSlug(category),
+        share_community: shareCommunity,
+        share_misp:      shareMisp,
+        consent_at:      new Date().toISOString()
+      })
+      .select("id")
+      .single();
+
+    if (reportError) throw reportError;
+
+    // 2. Insert detected signals
+    if (detectedSignals.length) {
+      const { error: signalError } = await db
+        .from("signals")
+        .insert(detectedSignals.map((label) => ({ report_id: report.id, label })));
+      if (signalError) throw signalError;
+    }
+
+    // 3. Upload screenshot if one was provided
+    const file = imageInput.files[0];
+    if (file) {
+      const ext  = file.name.split(".").pop();
+      const path = `${report.id}/${crypto.randomUUID()}.${ext}`;
+      const { error: uploadError } = await db.storage
+        .from("screenshots")
+        .upload(path, file, { cacheControl: "3600", upsert: false });
+
+      if (uploadError) throw uploadError;
+
+      await db.from("report_media").insert({ report_id: report.id, storage_path: path });
+    }
+
+    statusEl.innerHTML = `<p class="submit-success">Thank you — your report is in the moderation queue. It will be reviewed before being published.</p>`;
+    submitBtn.textContent = "Submitted";
+
+  } catch (err) {
+    console.error("Submit error:", err);
+    statusEl.innerHTML = `<p class="submit-error">Something went wrong. Please try again.</p>`;
+    submitBtn.disabled = false;
+    submitBtn.textContent = "Submit report";
+  }
+}
+
+async function categoryIdFromSlug(slug) {
+  if (!slug) return null;
+  const { data } = await db.from("categories").select("id").eq("slug", slug).single();
+  return data?.id ?? null;
+}
 
 const reportFeed = document.getElementById("report-feed");
 const filterBar = document.getElementById("category-filters");
