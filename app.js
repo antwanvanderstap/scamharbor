@@ -4,7 +4,11 @@
 // The anon key is safe to expose here — Row Level Security enforces access.
 const SUPABASE_URL      = 'https://fahdvfrhwgyymmzhrmay.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZhaGR2ZnJod2d5eW1temhybWF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU1OTcwMjcsImV4cCI6MjA5MTE3MzAyN30.69apD0eJ4Yw6hD925kLWL_V1MRSr6JdslYy05bj9GeE';
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+let _db = null;
+function getDb() {
+  if (!_db) _db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  return _db;
+}
 
 const PLATFORMS = [
   'Instagram', 'Facebook', 'WhatsApp', 'TikTok', 'X (Twitter)',
@@ -496,7 +500,7 @@ async function handleSubmit(messageText, detectedSignals) {
 
   try {
     // 1. Insert the report
-    const { data: report, error: reportError } = await db
+    const { data: report, error: reportError } = await getDb()
       .from("reports")
       .insert({
         title,
@@ -514,7 +518,7 @@ async function handleSubmit(messageText, detectedSignals) {
 
     // 2. Insert detected signals
     if (detectedSignals.length) {
-      const { error: signalError } = await db
+      const { error: signalError } = await getDb()
         .from("signals")
         .insert(detectedSignals.map((label) => ({ report_id: report.id, label })));
       if (signalError) throw signalError;
@@ -525,13 +529,13 @@ async function handleSubmit(messageText, detectedSignals) {
     if (file) {
       const ext  = file.name.split(".").pop();
       const path = `${report.id}/${crypto.randomUUID()}.${ext}`;
-      const { error: uploadError } = await db.storage
+      const { error: uploadError } = await getDb().storage
         .from("screenshots")
         .upload(path, file, { cacheControl: "3600", upsert: false });
 
       if (uploadError) throw uploadError;
 
-      await db.from("report_media").insert({ report_id: report.id, storage_path: path });
+      await getDb().from("report_media").insert({ report_id: report.id, storage_path: path });
     }
 
     statusEl.innerHTML = `<p class="submit-success">Thank you — your report is in the moderation queue. It will be reviewed before being published.</p>`;
@@ -547,7 +551,7 @@ async function handleSubmit(messageText, detectedSignals) {
 
 async function categoryIdFromSlug(slug) {
   if (!slug) return null;
-  const { data } = await db.from("categories").select("id").eq("slug", slug).single();
+  const { data } = await getDb().from("categories").select("id").eq("slug", slug).single();
   return data?.id ?? null;
 }
 
