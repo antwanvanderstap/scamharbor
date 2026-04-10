@@ -531,6 +531,11 @@ clearBtn.addEventListener("click", () => {
 async function handleSubmit(messageText, detectedSignals) {
   const statusEl  = document.getElementById("submit-status");
   const submitBtn = document.getElementById("submit-report-btn");
+
+  if (!window.supabase) {
+    statusEl.innerHTML = `<p class="submit-error"><strong>Submission failed:</strong> Supabase failed to load. Check your internet connection and refresh the page.</p>`;
+    return;
+  }
   const title     = document.getElementById("submit-title").value.trim();
   const platform  = document.getElementById("submit-platform").value;
   const category  = document.getElementById("submit-category").value;
@@ -596,7 +601,8 @@ async function handleSubmit(messageText, detectedSignals) {
 
   } catch (err) {
     console.error("Submit error:", err);
-    statusEl.innerHTML = `<p class="submit-error">Something went wrong. Please try again.</p>`;
+    const message = err?.message || err?.details || err?.error_description || JSON.stringify(err) || "Unknown error";
+    statusEl.innerHTML = `<p class="submit-error"><strong>Submission failed:</strong> ${message}<br><small>Check browser console (F12 → Console) for full details.</small></p>`;
     submitBtn.disabled = false;
     submitBtn.textContent = "Submit report";
   }
