@@ -189,7 +189,7 @@ const scamSignals = [
   },
   {
     label: "Off-platform pressure",
-    patterns: [/move to (whatsapp|telegram|signal|email|text)/i, /contact (me|us) (on|via|at|through) (whatsapp|telegram|signal|gmail|yahoo)/i, /reply (to this email|off.platform)/i, /text me at/i, /call me at/i, /message me on/i]
+    patterns: [/move to (whatsapp|telegram|signal|email|text)/i, /contact (me|us) (on|via|at|through) (whatsapp|telegram|signal|gmail|yahoo)/i, /reply (to this email|off.platform)/i, /\btext me\b/i, /\bcall me\b/i, /message me on/i]
   },
   {
     label: "Too good to be true",
@@ -214,15 +214,33 @@ const scamSignals = [
   {
     label: "Appearance flattery",
     patterns: [/you (look|are|seem) (so |very |really )?(cute|beautiful|pretty|handsome|gorgeous|sexy|attractive)/i, /looking (good|great|beautiful|cute|hot|gorgeous)/i, /you'?re (so |very )?(cute|beautiful|pretty|gorgeous|attractive)/i, /beautiful (girl|woman|lady|profile|photo|pic)/i]
+  },
+  {
+    label: "Predatory financial offer",
+    patterns: [
+      /no hard (check|pull|inquiry)/i,
+      /no (credit|background) check/i,
+      /no tax return/i,
+      /bank statement only/i,
+      /merchant cash advance/i,
+      /\bcapital advance\b/i,
+      /same.?day (funding|capital|cash|approval|advance)/i,
+      /fast (funding|capital|cash|approval|advance)/i,
+      /up to \$?\d{2,}k?\b/i,
+      /\bworking capital\b/i,
+      /\bmca\b/i,
+      /unsecured (loan|funding|capital|advance)/i,
+      /guaranteed (approval|funding|loan)/i
+    ]
   }
 ];
 
 const categoryGuess = [
-  { category: "Account takeover", signals: ["Credential theft", "Account threat", "Impersonation"] },
-  { category: "Payment fraud", signals: ["Money request", "Urgency", "Too good to be true"] },
-  { category: "Impersonation", signals: ["Impersonation", "Account threat"] },
-  { category: "Crypto giveaway scam", signals: ["Too good to be true", "Money request"] },
-  { category: "Fake business outreach", signals: ["Off-platform pressure", "Link manipulation"] },
+  { category: "Account takeover",          signals: ["Credential theft", "Account threat", "Impersonation"] },
+  { category: "Payment fraud",             signals: ["Money request", "Urgency", "Too good to be true", "Predatory financial offer"] },
+  { category: "Impersonation",             signals: ["Impersonation", "Account threat"] },
+  { category: "Crypto giveaway scam",      signals: ["Too good to be true", "Money request"] },
+  { category: "Fake business outreach",    signals: ["Off-platform pressure", "Link manipulation", "Predatory financial offer"] },
   { category: "Relationship manipulation", signals: ["Isolation tactic", "Money request", "Appearance flattery", "Unsolicited contact"] }
 ];
 
@@ -352,11 +370,46 @@ function renderCheckerResult(text, hasImage = false) {
       <p>Stop responding. Do not click any links or share codes. Verify through the official platform or organisation directly. If money or personal data was already shared, contact your bank and report the incident.</p>
     </div>
     ${submitSection}
+    ${risk === "low" ? `
+      <div class="result-override">
+        <p>Something still feels off even though no signals were detected?</p>
+        <button id="override-btn" class="button button-secondary" type="button">Report it anyway</button>
+      </div>` : ""}
   `;
 
   if (risk !== "low") {
     document.getElementById("submit-report-btn")
       .addEventListener("click", () => handleSubmit(text, signals));
+  } else {
+    document.getElementById("override-btn")
+      .addEventListener("click", () => {
+        document.getElementById("override-btn").closest(".result-override").remove();
+        const platformOptions = PLATFORMS.map(p => `<option value="${p}">${p}</option>`).join("");
+        const categoryOptions = SUBMIT_CATEGORIES.map(c => `<option value="${c.slug}">${c.name}</option>`).join("");
+        const section = document.createElement("div");
+        section.className = "submit-section";
+        section.id = "submit-section";
+        section.innerHTML = `
+          <p class="eyebrow">Report to community</p>
+          <p class="result-row-label" style="margin:0 0 0.8rem">Help warn others by submitting this. It goes into a moderation queue and is only published after review.</p>
+          <div class="submit-fields">
+            <label class="submit-label">Title<input id="submit-title" class="submit-input" type="text" maxlength="255" placeholder="Brief description of the scam" /></label>
+            <div class="submit-row">
+              <label class="submit-label">Platform<select id="submit-platform" class="submit-select"><option value="">Select platform</option>${platformOptions}</select></label>
+              <label class="submit-label">Category<select id="submit-category" class="submit-select"><option value="">Select category</option>${categoryOptions}</select></label>
+            </div>
+          </div>
+          <div class="consent-block">
+            <label class="consent-label"><input type="checkbox" id="share-community" /><span>Share with the ScamHarbor community — published after moderator review</span></label>
+            <label class="consent-label"><input type="checkbox" id="share-misp" /><span>Share anonymised indicators with MISP threat intelligence feeds</span></label>
+          </div>
+          <button id="submit-report-btn" class="button button-primary" type="button">Submit report</button>
+          <div id="submit-status" aria-live="polite"></div>
+        `;
+        result.appendChild(section);
+        document.getElementById("submit-report-btn")
+          .addEventListener("click", () => handleSubmit(text, []));
+      });
   }
 }
 

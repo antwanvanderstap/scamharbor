@@ -109,21 +109,39 @@ const scamSignals = [
   { label: 'Account threat',      patterns: [/account (will be |is |has been )?(suspended|banned|closed|deleted|terminated)/i, /legal action/i, /unauthori[sz]ed access/i, /you have been reported/i] },
   { label: 'Money request',       patterns: [/send (money|funds|payment|cash)/i, /wire transfer/i, /gift card/i, /pay (a |the )?(small |processing |release |handling )?fee/i, /advance (fee|payment)/i, /cryptocurrency/i, /bitcoin/i, /zelle|cashapp|venmo/i] },
   { label: 'Impersonation',       patterns: [/support (team|agent|staff|representative)/i, /customer (care|service|support)/i, /official (account|team|page)/i, /on behalf of/i, /helpdesk/i, /technical (team|support)/i] },
-  { label: 'Off-platform pressure', patterns: [/move to (whatsapp|telegram|signal|email)/i, /contact (me|us) (on|via|at|through) (whatsapp|telegram|gmail)/i, /text me at/i, /call me at/i, /message me on/i] },
+  { label: 'Off-platform pressure', patterns: [/move to (whatsapp|telegram|signal|email)/i, /contact (me|us) (on|via|at|through) (whatsapp|telegram|gmail)/i, /\btext me\b/i, /\bcall me\b/i, /message me on/i] },
   { label: 'Too good to be true', patterns: [/you('ve| have) won/i, /congratulations/i, /you('ve| have) been selected/i, /claim (your )?(prize|reward|winnings|gift)/i, /lottery/i, /giveaway/i, /you are (a )?winner/i] },
   { label: 'Link manipulation',   patterns: [/click (here|this link|below)/i, /bit\.ly|tinyurl|t\.co\//i, /login (here|at this link)/i, /verify (here|your account)/i] },
   { label: 'Personal data request', patterns: [/social security/i, /national insurance/i, /date of birth/i, /mother'?s maiden/i, /bank (account|details|information)/i, /credit card (number|details)/i, /passport (number|details)/i] },
   { label: 'Isolation tactic',    patterns: [/don'?t (tell|mention|share) (this|it) with/i, /keep this (private|between us|confidential|secret)/i, /don'?t contact (the |your )?(police|bank|family|friends)/i] },
   { label: 'Unsolicited contact', patterns: [/who (is this|are you)\?/i, /wrong number/i, /how did you get (my number|this)/i] },
-  { label: 'Appearance flattery', patterns: [/you (look|are|seem) (so |very |really )?(cute|beautiful|pretty|handsome|gorgeous|sexy|attractive)/i, /looking (good|great|beautiful|cute|hot|gorgeous)/i, /you'?re (so |very )?(cute|beautiful|pretty|gorgeous)/i, /beautiful (girl|woman|lady|profile|photo|pic)/i] }
+  { label: 'Appearance flattery', patterns: [/you (look|are|seem) (so |very |really )?(cute|beautiful|pretty|handsome|gorgeous|sexy|attractive)/i, /looking (good|great|beautiful|cute|hot|gorgeous)/i, /you'?re (so |very )?(cute|beautiful|pretty|gorgeous)/i, /beautiful (girl|woman|lady|profile|photo|pic)/i] },
+  {
+    label: 'Predatory financial offer',
+    patterns: [
+      /no hard (check|pull|inquiry)/i,
+      /no (credit|background) check/i,
+      /no tax return/i,
+      /bank statement only/i,
+      /merchant cash advance/i,
+      /\bcapital advance\b/i,
+      /same.?day (funding|capital|cash|approval|advance)/i,
+      /fast (funding|capital|cash|approval|advance)/i,
+      /up to \$?\d{2,}k?\b/i,
+      /\bworking capital\b/i,
+      /\bmca\b/i,
+      /unsecured (loan|funding|capital|advance)/i,
+      /guaranteed (approval|funding|loan)/i
+    ]
+  }
 ];
 
 const categoryGuess = [
   { category: 'Account takeover',          signals: ['Credential theft', 'Account threat', 'Impersonation'] },
-  { category: 'Payment fraud',             signals: ['Money request', 'Urgency', 'Too good to be true'] },
+  { category: 'Payment fraud',             signals: ['Money request', 'Urgency', 'Too good to be true', 'Predatory financial offer'] },
   { category: 'Support impersonation',     signals: ['Impersonation', 'Account threat'] },
   { category: 'Crypto giveaway scam',      signals: ['Too good to be true', 'Money request'] },
-  { category: 'Fake business outreach',    signals: ['Off-platform pressure', 'Link manipulation'] },
+  { category: 'Fake business outreach',    signals: ['Off-platform pressure', 'Link manipulation', 'Predatory financial offer'] },
   { category: 'Relationship manipulation', signals: ['Isolation tactic', 'Money request', 'Appearance flattery', 'Unsolicited contact'] }
 ];
 
@@ -499,11 +517,45 @@ function renderResult(risk, signals, category, text, imageOnly) {
       <p>Stop responding. Do not click any links or share codes. Verify through the official platform or organisation directly. If money or personal data was already shared, contact your bank and report the incident.</p>
     </div>
     ${submitSection}
+    ${risk === 'low' ? `
+      <div class="result-override">
+        <p>Something still feels off even though no signals were detected?</p>
+        <button id="override-btn" class="button button-secondary" type="button">Report it anyway</button>
+      </div>` : ''}
   `;
 
   if (risk !== 'low') {
     document.getElementById('submit-report-btn')
       .addEventListener('click', () => handleSubmit(text, signals));
+  } else {
+    document.getElementById('override-btn').addEventListener('click', () => {
+      document.getElementById('override-btn').closest('.result-override').remove();
+      const platformOptions = PLATFORMS.map(p => `<option value="${p}">${p}</option>`).join('');
+      const categoryOptions = SUBMIT_CATEGORIES.map(c => `<option value="${c.slug}">${c.name}</option>`).join('');
+      const section = document.createElement('div');
+      section.className = 'submit-section';
+      section.id = 'submit-section';
+      section.innerHTML = `
+        <p class="eyebrow">Report to community</p>
+        <p class="result-row-label" style="margin:0 0 0.8rem">Help warn others by submitting this. It goes into a moderation queue and is only published after review.</p>
+        <div class="submit-fields">
+          <label class="submit-label">Title<input id="submit-title" class="submit-input" type="text" maxlength="255" placeholder="Brief description of the scam" /></label>
+          <div class="submit-row">
+            <label class="submit-label">Platform<select id="submit-platform" class="submit-select"><option value="">Select platform</option>${platformOptions}</select></label>
+            <label class="submit-label">Category<select id="submit-category" class="submit-select"><option value="">Select category</option>${categoryOptions}</select></label>
+          </div>
+        </div>
+        <div class="consent-block">
+          <label class="consent-label"><input type="checkbox" id="share-community" /><span>Share with the ScamHarbor community — published after moderator review</span></label>
+          <label class="consent-label"><input type="checkbox" id="share-misp" /><span>Share anonymised indicators with MISP threat intelligence feeds</span></label>
+        </div>
+        <button id="submit-report-btn" class="button button-primary" type="button">Submit report</button>
+        <div id="submit-status" aria-live="polite"></div>
+      `;
+      checkResult.appendChild(section);
+      document.getElementById('submit-report-btn')
+        .addEventListener('click', () => handleSubmit(text, []));
+    });
   }
 }
 
