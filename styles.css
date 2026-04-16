@@ -933,6 +933,79 @@ h3 {
   line-height: 1.6;
 }
 
+.ioc-enrich {
+  min-height: 0;
+}
+
+.ioc-enrich:not(:empty) {
+  border-top: 1px solid var(--line);
+  padding-top: 0.9rem;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.enrich-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--muted);
+  margin: 0;
+}
+
+.enrich-loading {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+  font-style: italic;
+}
+
+.enrich-clean {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--teal);
+}
+
+.enrich-warn {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--accent-strong);
+}
+
+.enrich-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.enrich-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.enrich-ioc {
+  font-size: 0.8rem;
+  background: rgba(212, 82, 34, 0.08);
+  padding: 0.15rem 0.4rem;
+  border-radius: 6px;
+  word-break: break-all;
+}
+
+.enrich-ref {
+  font-size: 0.78rem;
+  color: var(--teal);
+  text-decoration: none;
+}
+
+.enrich-ref:hover {
+  text-decoration: underline;
+}
+
 .result-override {
   display: flex;
   align-items: center;

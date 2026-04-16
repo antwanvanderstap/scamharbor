@@ -1,0 +1,164 @@
+# ScamHarbor — Architecture & Service Overview
+
+## System Summary
+
+ScamHarbor is a community scam-awareness platform. Visitors can check suspicious messages for scam signals, submit reports to a shared database, and opt in to sharing anonymised threat intelligence with the wider security community via a MISP-compatible feed.
+
+The stack is intentionally minimal: a static front end hosted on Netlify, backed entirely by Supabase (database, auth, file storage, and serverless functions). There is no custom application server.
+
+---
+
+## Component Map
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│  GitHub (source of truth)                                           │
+│  └─ auto-deploy on push to main                                     │
+└──────────────────────┬──────────────────────────────────────────────┘
+                       │
+                       ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  Netlify  (static hosting)                                          │
+│  ├─ index.html      — community feed, education, report CTA         │
+│  ├─ check.html      — guided message-checker / submission form      │
+│  ├─ check.js        — client-side analysis, IOC extraction          │
+│  ├─ app.js          — feed loading, report display                  │
+│  └─ styles.css                                                      │
+└──────────────────────┬──────────────────────────────────────────────┘
+                       │  Supabase JS SDK (browser)
+                       ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  Supabase                                                           │
+│                                                                     │
+│  ┌─────────────────────────────────────────────────────────────┐   │
+│  │  PostgreSQL database                                        │   │
+│  │  ├─ categories     — report taxonomy (seed data)            │   │
+│  │  ├─ profiles       — user profile (created on signup)       │   │
+│  │  ├─ reports        — community submissions                  │   │
+│  │  ├─ report_media   — screenshot metadata                    │   │
+│  │  ├─ attributes     — extracted IOCs per report              │   │
+│  │  └─ signals        — scam signal tags per report            │   │
+│  │                                                             │   │
+│  │  RLS policies on all tables                                 │   │
+│  │  submit_report() RPC  — SECURITY DEFINER insert             │   │
+│  └─────────────────────────────────────────────────────────────┘   │
+│                                                                     │
+│  ┌─────────────────────────────────────────────────────────────┐   │
+│  │  Auth                                                       │   │
+│  │  └─ Magic-link email (⚠ SMTP not yet configured)            │   │
+│  └─────────────────────────────────────────────────────────────┘   │
+│                                                                     │
+│  ┌─────────────────────────────────────────────────────────────┐   │
+│  │  Storage                                                    │   │
+│  │  └─ screenshots bucket  (private, RLS-gated)                │   │
+│  └─────────────────────────────────────────────────────────────┘   │
+│                                                                     │
+│  ┌─────────────────────────────────────────────────────────────┐   │
+│  │  Edge Functions  (Deno / TypeScript)                        │   │
+│  │  ├─ enrich-iocs   — URLhaus proxy for IOC lookups           │   │
+│  │  └─ misp-feed     — MISP-compatible JSON threat feed        │   │
+│  └─────────────────────────────────────────────────────────────┘   │
+└────────────┬─────────────────────────────┬──────────────────────────┘
+             │                             │
+             ▼                             ▼
+┌────────────────────┐       ┌─────────────────────────────┐
+│  URLhaus           │       │  MISP consumers             │
+│  abuse.ch free API │       │  (other instances polling   │
+│  URL + host lookup │       │   /functions/v1/misp-feed)  │
+└────────────────────┘       └─────────────────────────────┘
+```
+
+---
+
+## Data Flows
+
+### 1 — Message check (no submission)
+
+```
+Browser
+  └─ User selects message type, fills sender + message fields
+  └─ check.js runs pattern matching locally (no network call)
+  └─ Result rendered: risk level + matched signals
+  └─ extractIOCs() pulls URLs / IPs / emails / domains from text
+  └─ enrichIOCs() → POST /functions/v1/enrich-iocs
+       └─ Edge Function → URLhaus API (url + host endpoints)
+       └─ Results rendered async in result card
+```
+
+### 2 — Community report submission
+
+```
+Browser
+  └─ User fills check form and clicks "Submit report"
+  └─ (optional) Screenshot → Supabase Storage (screenshots bucket)
+  └─ getDb().rpc("submit_report", { ...fields })
+       └─ submit_report() SECURITY DEFINER PostgreSQL function
+            ├─ INSERT INTO reports
+            ├─ INSERT INTO signals  (one row per matched signal)
+            └─ Returns new report UUID
+  └─ Success message shown; report awaits moderator review
+```
+
+### 3 — Moderation (planned)
+
+```
+Moderator logs in via magic link
+  └─ Dashboard queries reports WHERE confidence = 'pending'
+  └─ Moderator approves → confidence = 'moderator_confirmed'
+  └─ Approved reports become visible in community feed
+  └─ Reports with share_misp = true become eligible for MISP export
+```
+
+### 4 — MISP feed export
+
+```
+External MISP instance (or curl)
+  └─ GET /functions/v1/misp-feed
+       └─ Edge Function queries reports
+            WHERE confidence = 'moderator_confirmed'
+            AND share_misp = true
+       └─ Transforms to MISP Event + Attributes + Tags JSON
+       └─ Returns array of MISP-compatible events
+            (Cache-Control: max-age=300)
+```
+
+---
+
+## Security Model
+
+| Layer | Mechanism |
+|---|---|
+| Database access | Row Level Security (RLS) on all tables |
+| Anonymous read | Only `confidence = moderator_confirmed` rows are publicly readable |
+| Anonymous write | Allowed only via `submit_report()` RPC (SECURITY DEFINER) to prevent post-insert SELECT bypass |
+| Moderator access | Authenticated role with additional RLS policies (mod_read_all, mod_update) |
+| File storage | Private bucket; access governed by RLS-gated signed URLs |
+| API key | Supabase anon key is public by design — safe because RLS enforces all access rules |
+| Consent | `share_community` and `share_misp` boolean flags stored per report; MISP feed only includes opt-in rows |
+| Screenshot privacy | Client-side warning displayed; file stays in browser until explicit submission |
+
+---
+
+## External Dependencies
+
+| Service | Purpose | Cost | Notes |
+|---|---|---|---|
+| GitHub | Source control, CI trigger | Free | Connects to Netlify auto-deploy |
+| Netlify | Static hosting, CDN | Free tier | Publish dir: `.` (repo root) |
+| Supabase | DB, Auth, Storage, Edge Functions | Free tier | Project ref: `fahdvfrhwgyymmzhrmay` |
+| URLhaus (abuse.ch) | IOC enrichment — URL/host threat lookup | Free, no key | Rate-limited; capped at 10 items per call |
+| jsDelivr CDN | Supabase JS UMD bundle | Free | `@supabase/supabase-js@2/dist/umd/supabase.js` |
+| SMTP provider | Magic-link auth emails | ⚠ Not configured | Requires Resend.com or IONOS SMTP in Supabase Auth settings |
+
+---
+
+## Outstanding Gaps
+
+| # | Gap | Impact | Resolution |
+|---|---|---|---|
+| 1 | SMTP not configured | Magic-link login unavailable; moderation blocked | Add Resend.com or IONOS SMTP in Supabase → Auth → Email Settings |
+| 2 | Moderation UI not built | Submitted reports remain in pending state indefinitely | Build moderator dashboard (requires auth first) |
+| 3 | Community feed uses static seed data | Live submissions not shown on index.html | Replace hardcoded `reports[]` in app.js with a Supabase query |
+| 4 | `enrich-iocs` edge function not deployed | IOC enrichment silently fails | Run: `npx supabase functions deploy enrich-iocs --project-ref fahdvfrhwgyymmzhrmay` |
+| 5 | `scamharbor-api/` directory | Dead code (old Node/Express/MariaDB backend) | Delete the directory |
+| 6 | No rate limiting on submissions | Spam risk | Add Supabase Edge Function middleware or Netlify rate-limit rules |

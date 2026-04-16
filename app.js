@@ -244,29 +244,90 @@ const categoryGuess = [
   { category: "Relationship manipulation", signals: ["Isolation tactic", "Money request", "Appearance flattery", "Unsolicited contact"] }
 ];
 
+const SIGNAL_WEIGHTS = {
+  "Credential theft":          4,
+  "Money request":             4,
+  "Personal data request":     4,
+  "Isolation tactic":          3,
+  "Account threat":            3,
+  "Predatory financial offer": 3,
+  "Impersonation":             2,
+  "Appearance flattery":       2,
+  "Urgency":                   1,
+  "Off-platform pressure":     1,
+  "Too good to be true":       1,
+  "Link manipulation":         1,
+  "Unsolicited contact":       1
+};
+
 function analyseMessage(text) {
   const found = scamSignals
     .filter(({ patterns }) => patterns.some((rx) => rx.test(text)))
     .map(({ label }) => label);
 
-  if (!found.length) {
-    return { risk: "low", signals: [], category: null };
-  }
+  if (!found.length) return { risk: "low", signals: [], category: null, score: 0 };
 
-  let risk = "medium";
-  if (found.length >= 4) risk = "high";
-  if (found.includes("Credential theft") || found.includes("Money request") || found.includes("Personal data request")) {
-    risk = found.length >= 2 ? "high" : "medium";
-  }
+  const score = found.reduce((sum, label) => sum + (SIGNAL_WEIGHTS[label] ?? 1), 0);
+  const risk  = score >= 6 ? "high" : score >= 2 ? "medium" : "low";
 
-  let category = null;
-  let bestScore = 0;
+  let category = null, bestScore = 0;
   for (const { category: cat, signals } of categoryGuess) {
-    const score = signals.filter((s) => found.includes(s)).length;
-    if (score > bestScore) { bestScore = score; category = cat; }
+    const s = signals.filter((sig) => found.includes(sig)).length;
+    if (s > bestScore) { bestScore = s; category = cat; }
   }
 
-  return { risk, signals: found, category };
+  return { risk, signals: found, category, score };
+}
+
+// ── IOC extraction ────────────────────────────────────────────────────────────
+function extractIOCs(text) {
+  const urls     = [...new Set([...text.matchAll(/https?:\/\/[^\s<>"{}|\\^`[\]]+/gi)].map(m => m[0].replace(/[.,;:!?)]+$/, "")))];
+  const emails   = [...new Set([...text.matchAll(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g)].map(m => m[0]))];
+  const ips      = [...new Set([...text.matchAll(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g)].map(m => m[0]))];
+  const phones   = [...new Set([...text.matchAll(/(?:\+\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}/g)].map(m => m[0]))];
+  const domains  = [...new Set(urls.map(u => { try { return new URL(u).hostname; } catch { return null; } }).filter(Boolean))];
+  return { urls, emails, ips, phones, domains };
+}
+
+async function enrichIOCs(iocs, resultEl) {
+  if (!iocs.urls.length && !iocs.domains.length) return;
+
+  const enrichSection = resultEl.querySelector("#ioc-enrich");
+  if (!enrichSection) return;
+  enrichSection.innerHTML = `<p class="enrich-loading">Checking URLs against URLhaus threat database…</p>`;
+
+  try {
+    const { data, error } = await getDb().functions.invoke("enrich-iocs", {
+      body: { urls: iocs.urls, hosts: iocs.domains }
+    });
+    if (error) throw error;
+
+    const threats = [
+      ...(data.urls  || []).filter(r => r.status === "threat"),
+      ...(data.hosts || []).filter(r => r.status === "threat")
+    ];
+
+    if (!threats.length) {
+      enrichSection.innerHTML = `
+        <p class="enrich-label">IOC enrichment — URLhaus</p>
+        <p class="enrich-clean">No matches found in URLhaus database for the URLs in this message.</p>`;
+      return;
+    }
+
+    enrichSection.innerHTML = `
+      <p class="enrich-label">IOC enrichment — URLhaus</p>
+      <p class="enrich-warn">⚠ ${threats.length} indicator${threats.length > 1 ? "s" : ""} matched known threat database entries:</p>
+      <ul class="enrich-list">
+        ${threats.map(t => `
+          <li>
+            <code class="enrich-ioc">${("url" in t ? t.url : t.host)}</code>
+            <span class="badge high">${t.threat || "threat"}</span>
+            ${t.reference ? `<a href="${t.reference}" target="_blank" rel="noopener" class="enrich-ref">URLhaus ↗</a>` : ""}
+          </li>`).join("")}
+      </ul>`;
+  } catch {
+    enrichSection.innerHTML = `<p class="enrich-clean">URLhaus enrichment unavailable — deploy the enrich-iocs edge function to enable this.</p>`;
+  }
 }
 
 function renderCheckerResult(text, hasImage = false) {
@@ -369,6 +430,7 @@ function renderCheckerResult(text, hasImage = false) {
       <strong>What to do next</strong>
       <p>Stop responding. Do not click any links or share codes. Verify through the official platform or organisation directly. If money or personal data was already shared, contact your bank and report the incident.</p>
     </div>
+    <div id="ioc-enrich" class="ioc-enrich"></div>
     ${submitSection}
     ${risk === "low" ? `
       <div class="result-override">
@@ -517,7 +579,12 @@ analyseBtn.addEventListener("click", () => {
     return;
   }
 
-  renderCheckerResult(messageInput.value, hasImage);
+  const msgText = messageInput.value;
+  renderCheckerResult(msgText, hasImage);
+  if (msgText.trim()) {
+    const iocs = extractIOCs(msgText);
+    enrichIOCs(iocs, document.getElementById("checker-result"));
+  }
   clearBtn.classList.remove("hidden");
 });
 
@@ -557,43 +624,34 @@ async function handleSubmit(messageText, detectedSignals) {
   statusEl.innerHTML = "";
 
   try {
-    // 1. Insert the report
-    const { data: report, error: reportError } = await getDb()
-      .from("reports")
-      .insert({
-        title,
-        message_text:    messageText || null,
-        platform:        platform || null,
-        category_id:     await categoryIdFromSlug(category),
-        share_community: shareCommunity,
-        share_misp:      shareMisp,
-        consent_at:      new Date().toISOString()
-      })
-      .select("id")
-      .single();
+    // 1. Insert report + signals via RPC (bypasses the SELECT-after-insert RLS issue)
+    const categoryId = await categoryIdFromSlug(category);
+    const { data: reportId, error: rpcError } = await getDb()
+      .rpc("submit_report", {
+        p_title:           title,
+        p_message_text:    messageText || null,
+        p_platform:        platform || null,
+        p_category_id:     categoryId,
+        p_share_community: shareCommunity,
+        p_share_misp:      shareMisp,
+        p_consent_at:      new Date().toISOString(),
+        p_signals:         detectedSignals
+      });
 
-    if (reportError) throw reportError;
+    if (rpcError) throw rpcError;
 
-    // 2. Insert detected signals
-    if (detectedSignals.length) {
-      const { error: signalError } = await getDb()
-        .from("signals")
-        .insert(detectedSignals.map((label) => ({ report_id: report.id, label })));
-      if (signalError) throw signalError;
-    }
-
-    // 3. Upload screenshot if one was provided
+    // 2. Upload screenshot if one was provided
     const file = imageInput.files[0];
     if (file) {
       const ext  = file.name.split(".").pop();
-      const path = `${report.id}/${crypto.randomUUID()}.${ext}`;
+      const path = `${reportId}/${crypto.randomUUID()}.${ext}`;
       const { error: uploadError } = await getDb().storage
         .from("screenshots")
         .upload(path, file, { cacheControl: "3600", upsert: false });
 
       if (uploadError) throw uploadError;
 
-      await getDb().from("report_media").insert({ report_id: report.id, storage_path: path });
+      await getDb().from("report_media").insert({ report_id: reportId, storage_path: path });
     }
 
     statusEl.innerHTML = `<p class="submit-success">Thank you — your report is in the moderation queue. It will be reviewed before being published.</p>`;
