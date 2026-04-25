@@ -655,69 +655,71 @@ function clearImage() {
   privacyNote.classList.remove("privacy-note--warn");
 }
 
-dropZone.addEventListener("click", (e) => {
-  if (e.target === removeImageBtn) return;
-  imageInput.click();
-});
-
-dropZone.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" || e.key === " ") {
-    e.preventDefault();
+if (dropZone) {
+  dropZone.addEventListener("click", (e) => {
+    if (e.target === removeImageBtn) return;
     imageInput.click();
-  }
-});
+  });
 
-imageInput.addEventListener("change", () => {
-  loadImage(imageInput.files[0]);
-});
+  dropZone.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      imageInput.click();
+    }
+  });
 
-dropZone.addEventListener("dragover", (e) => {
-  e.preventDefault();
-  dropZone.classList.add("drag-over");
-});
+  imageInput.addEventListener("change", () => {
+    loadImage(imageInput.files[0]);
+  });
 
-dropZone.addEventListener("dragleave", (e) => {
-  if (!dropZone.contains(e.relatedTarget)) {
+  dropZone.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    dropZone.classList.add("drag-over");
+  });
+
+  dropZone.addEventListener("dragleave", (e) => {
+    if (!dropZone.contains(e.relatedTarget)) {
+      dropZone.classList.remove("drag-over");
+    }
+  });
+
+  dropZone.addEventListener("drop", (e) => {
+    e.preventDefault();
     dropZone.classList.remove("drag-over");
-  }
-});
+    const file = e.dataTransfer.files[0];
+    if (file) loadImage(file);
+  });
 
-dropZone.addEventListener("drop", (e) => {
-  e.preventDefault();
-  dropZone.classList.remove("drag-over");
-  const file = e.dataTransfer.files[0];
-  if (file) loadImage(file);
-});
+  removeImageBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    clearImage();
+  });
 
-removeImageBtn.addEventListener("click", (e) => {
-  e.stopPropagation();
-  clearImage();
-});
+  analyseBtn.addEventListener("click", () => {
+    const hasImage = !imagePreviewWrap.classList.contains("hidden");
+    const hasText = messageInput.value.trim().length > 0;
 
-analyseBtn.addEventListener("click", () => {
-  const hasImage = !imagePreviewWrap.classList.contains("hidden");
-  const hasText = messageInput.value.trim().length > 0;
+    if (!hasImage && !hasText) {
+      messageInput.focus();
+      return;
+    }
 
-  if (!hasImage && !hasText) {
-    messageInput.focus();
-    return;
-  }
+    const msgText = messageInput.value;
+    renderCheckerResult(msgText, hasImage);
+    if (msgText.trim()) {
+      const iocs = extractIOCs(msgText);
+      enrichIOCs(iocs, document.getElementById("checker-result"));
+    }
+    clearBtn.classList.remove("hidden");
+  });
 
-  const msgText = messageInput.value;
-  renderCheckerResult(msgText, hasImage);
-  if (msgText.trim()) {
-    const iocs = extractIOCs(msgText);
-    enrichIOCs(iocs, document.getElementById("checker-result"));
-  }
-  clearBtn.classList.remove("hidden");
-});
-
-clearBtn.addEventListener("click", () => {
-  messageInput.value = "";
-  clearImage();
-  document.getElementById("checker-result").classList.add("hidden");
-  clearBtn.classList.add("hidden");
-});
+  clearBtn.addEventListener("click", () => {
+    messageInput.value = "";
+    clearImage();
+    document.getElementById("checker-result").classList.add("hidden");
+    clearBtn.classList.add("hidden");
+  });
+}
 
 async function handleSubmit(messageText, detectedSignals) {
   const statusEl  = document.getElementById("submit-status");
