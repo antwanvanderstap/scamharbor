@@ -628,14 +628,20 @@ h3 {
 }
 
 .check-hero {
-  padding: 1.2rem 0.4rem 1.6rem;
+  padding: 0.6rem 0.4rem 0.8rem;
   max-width: 680px;
 }
 
 .check-hero-title {
-  font-size: clamp(2rem, 4vw, 3.2rem);
-  line-height: 1;
-  margin: 0.5rem 0 0.8rem;
+  font-size: 1.1rem;
+  line-height: 1.2;
+  margin: 0.15rem 0 0;
+}
+
+.check-hero .hero-text {
+  font-size: 0.82rem;
+  margin: 0.25rem 0 0;
+  line-height: 1.4;
 }
 
 .check-section {
