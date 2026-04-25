@@ -16,7 +16,8 @@ const SIGNAL_LABELS = [
   'Isolation tactic',
   'Unsolicited contact',
   'Appearance flattery',
-  'Predatory financial offer'
+  'Predatory financial offer',
+  'Delivery scam'
 ];
 
 const CATEGORIES = [
@@ -104,7 +105,8 @@ Respond with only the JSON object, no markdown, no explanation outside the JSON.
 
     let result: AnalysisResult;
     try {
-      result = JSON.parse(raw);
+      const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+      result = JSON.parse(cleaned);
     } catch {
       throw new Error(`Could not parse Claude response: ${raw}`);
     }

@@ -25,8 +25,8 @@ const SUBMIT_CATEGORIES = [
   { name: 'Crypto giveaway scam',      slug: 'crypto-giveaway-scam' }
 ];
 
-// ── Static seed data (replaced by live DB once moderated reports exist) ───────
-const reports = [
+// ── Static seed data (shown until live moderated reports exist in Supabase) ────
+let reports = [
   {
     title: "Instagram 'support' account asks for a verification code",
     platform: "Instagram",
@@ -36,6 +36,10 @@ const reports = [
     summary:
       "A fake support profile DM'd users saying their account would be suspended unless they replied with a code sent to their phone.",
     signals: ["Urgency", "Impersonation", "Credential theft"],
+    iocs: [
+      { type: "username", value: "@instagram.support.help" },
+      { type: "username", value: "@ig_security_team" }
+    ],
     response:
       "Never share a two-factor code. Go directly to the platform app, change your password, and report the account through the official support flow."
   },
@@ -48,6 +52,10 @@ const reports = [
     summary:
       "Messages promised paid collaborations but pushed recipients to open a fake contract link asking for login credentials and payment information.",
     signals: ["Too good to be true", "Off-platform pressure", "Link manipulation"],
+    iocs: [
+      { type: "domain", value: "brandcollab-portal.com" },
+      { type: "email",  value: "partnerships@tiktok-brands.net" }
+    ],
     response:
       "Verify brand partnerships through official company domains and never log in through a link sent in a cold message."
   },
@@ -60,6 +68,7 @@ const reports = [
     summary:
       "Scammers claimed funds were pending and pressured sellers to ship items before the payment had actually cleared.",
     signals: ["Proof screenshot only", "Pressure to move fast", "No verified payment"],
+    iocs: [],
     response:
       "Trust your payment platform, not screenshots. Do not ship or transfer anything until the money is visible in your account."
   },
@@ -72,6 +81,9 @@ const reports = [
     summary:
       "Users were told to contact a fake staff member to avoid a ban, then pushed into handing over account details and backup email access.",
     signals: ["Authority pressure", "Third-party contact", "Panic language"],
+    iocs: [
+      { type: "username", value: "Discord-Safety#0001" }
+    ],
     response:
       "Pause and verify in the app itself. Official account issues should appear in your real account settings or support center."
   },
@@ -84,6 +96,7 @@ const reports = [
     summary:
       "The attacker built trust over time, then asked for emergency financial help and discouraged the victim from talking to family or friends.",
     signals: ["Isolation", "Emotional leverage", "Money request"],
+    iocs: [],
     response:
       "Slow the conversation down, talk to someone you trust, and do not send money or identity documents to someone you have never verified offline."
   },
@@ -96,10 +109,46 @@ const reports = [
     summary:
       "The post used copied branding and fake urgency to promise prize claims while redirecting victims to wallet-draining pages.",
     signals: ["Prize bait", "Brand impersonation", "Wallet request"],
+    iocs: [
+      { type: "url",    value: "https://elonmusk-giveaway.io/claim" },
+      { type: "domain", value: "elonmusk-giveaway.io" }
+    ],
     response:
       "Do not connect wallets or pay fees to claim rewards. Check the official account directly and assume surprise giveaways are unsafe until verified."
   }
 ];
+
+// ── Live feed from Supabase (replaces seed data when moderated reports exist) ──
+async function loadLiveFeed() {
+  const { data, error } = await getDb()
+    .from('reports')
+    .select(`
+      id, title, platform, severity, submitted_at,
+      categories ( name ),
+      signals    ( label ),
+      attributes ( type, value )
+    `)
+    .eq('confidence', 'moderator_confirmed')
+    .eq('share_community', true)
+    .order('submitted_at', { ascending: false })
+    .limit(30);
+
+  if (error || !data?.length) return;
+
+  reports = data.map(r => ({
+    title:      r.title,
+    platform:   r.platform ?? 'Unknown',
+    category:   r.categories?.name ?? 'Other',
+    severity:   r.severity ?? 'medium',
+    confidence: 'Moderator confirmed',
+    summary:    '',
+    signals:    (r.signals ?? []).map(s => s.label),
+    iocs:       (r.attributes ?? []).filter(a => ['url','domain','email','ip','phone'].includes(a.type))
+  }));
+
+  renderFilters();
+  renderReports();
+}
 
 const patterns = [
   {
@@ -735,8 +784,26 @@ function renderReports() {
   }
 
   reportFeed.innerHTML = visibleReports
-    .map(
-      (report) => `
+    .map((report) => {
+      const iocs        = report.iocs ?? [];
+      const visibleIocs = iocs.slice(0, 3);
+      const extraCount  = iocs.length - visibleIocs.length;
+      const iocTypeIcon = { url: '🔗', domain: '🌐', email: '✉', ip: '📡', phone: '📞', username: '👤' };
+
+      const iocHTML = visibleIocs.length ? `
+        <div class="report-iocs">
+          <p class="ioc-label">Indicators</p>
+          <div class="ioc-list">
+            ${visibleIocs.map(i => `
+              <span class="ioc-tag">
+                <span class="ioc-type">${iocTypeIcon[i.type] ?? '⚑'} ${i.type}</span>
+                <code class="ioc-value">${escapeHtml(truncate(i.value, 40))}</code>
+              </span>`).join('')}
+            ${extraCount > 0 ? `<span class="ioc-more">+${extraCount} more</span>` : ''}
+          </div>
+        </div>` : '';
+
+      return `
         <article class="report-card">
           <div class="report-top">
             <span class="pill">${report.platform}</span>
@@ -746,19 +813,20 @@ function renderReports() {
             <p class="report-meta">${report.category}</p>
             <h3 class="report-title">${report.title}</h3>
           </div>
-          <p class="report-text">${report.summary}</p>
+          ${report.summary ? `<p class="report-text">${report.summary}</p>` : ''}
           <div class="report-tags">
             ${report.signals.map((signal) => `<span class="badge">${signal}</span>`).join("")}
           </div>
+          ${iocHTML}
+          ${report.response ? `
           <div class="report-footer">
             <div>
               <strong>Recommended response</strong>
               <span class="report-text">${report.response}</span>
             </div>
-          </div>
-        </article>
-      `
-    )
+          </div>` : ''}
+        </article>`;
+    })
     .join("");
 }
 
@@ -828,8 +896,17 @@ searchInput.addEventListener("input", (event) => {
   renderReports();
 });
 
+function escapeHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function truncate(str, max) {
+  return str.length > max ? str.slice(0, max) + '…' : str;
+}
+
 renderFilters();
 renderReports();
 renderPatterns();
 renderResponseSteps();
 renderRoadmap();
+loadLiveFeed();
