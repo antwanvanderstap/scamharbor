@@ -115,6 +115,7 @@ const scamSignals = [
   { label: 'Personal data request', patterns: [/social security/i, /national insurance/i, /date of birth/i, /mother'?s maiden/i, /bank (account|details|information)/i, /credit card (number|details)/i, /passport (number|details)/i] },
   { label: 'Isolation tactic',    patterns: [/don'?t (tell|mention|share) (this|it) with/i, /keep this (private|between us|confidential|secret)/i, /don'?t contact (the |your )?(police|bank|family|friends)/i] },
   { label: 'Unsolicited contact', patterns: [/who (is this|are you)\?/i, /wrong number/i, /how did you get (my number|this)/i] },
+  { label: 'Delivery scam',      patterns: [/package (could not|couldn'?t) be delivered/i, /missed (delivery|package)/i, /reschedule (your |a )?delivery/i, /update (your )?(delivery|shipping) address/i, /redelivery fee/i, /parcel (is |has been )?(held|awaiting|on hold)/i, /\b(usps|fedex|ups|dhl|royal mail)\b.{0,60}(fee|click|link|verify|update|pay)/i, /customs (fee|charge|duty).{0,40}(pay|link|click)/i, /\btracking (number|id)\b.{0,80}(click|link|verify)/i] },
   { label: 'Appearance flattery', patterns: [/you (look|are|seem) (so |very |really )?(cute|beautiful|pretty|handsome|gorgeous|sexy|attractive)/i, /looking (good|great|beautiful|cute|hot|gorgeous)/i, /you'?re (so |very )?(cute|beautiful|pretty|gorgeous)/i, /beautiful (girl|woman|lady|profile|photo|pic)/i] },
   {
     label: 'Predatory financial offer',
@@ -139,7 +140,7 @@ const scamSignals = [
 const categoryGuess = [
   { category: 'Account takeover',          signals: ['Credential theft', 'Account threat', 'Impersonation'] },
   { category: 'Payment fraud',             signals: ['Money request', 'Urgency', 'Too good to be true', 'Predatory financial offer'] },
-  { category: 'Support impersonation',     signals: ['Impersonation', 'Account threat'] },
+  { category: 'Support impersonation',     signals: ['Impersonation', 'Account threat', 'Delivery scam'] },
   { category: 'Crypto giveaway scam',      signals: ['Too good to be true', 'Money request'] },
   { category: 'Fake business outreach',    signals: ['Off-platform pressure', 'Link manipulation', 'Predatory financial offer'] },
   { category: 'Relationship manipulation', signals: ['Isolation tactic', 'Money request', 'Appearance flattery', 'Unsolicited contact'] }
@@ -152,6 +153,7 @@ const SIGNAL_WEIGHTS = {
   'Isolation tactic':          3,
   'Account threat':            3,
   'Predatory financial offer': 3,
+  'Delivery scam':             3,
   'Impersonation':             2,
   'Appearance flattery':       2,
   'Urgency':                   1,
@@ -556,8 +558,15 @@ function updateResultWithAi(ai) {
     if (banner) {
       banner.className = `result-risk ${riskClass}`;
       banner.dataset.risk = ai.risk;
-      const labels = { high: 'High risk', medium: 'Watch closely', low: 'Looks okay' };
-      banner.querySelector('.result-risk-label').textContent = labels[ai.risk];
+      const labels    = { high: 'High risk', medium: 'Watch closely', low: 'Looks okay' };
+      const summaries = {
+        high:   'This message contains several warning signs common in scams. Do not act on it, click any links, or share personal information.',
+        medium: 'This message shows patterns that scammers commonly use. Pause and verify independently before responding.',
+        low:    'No clear scam signals were detected, but always stay cautious with unexpected messages.'
+      };
+      banner.querySelector('.result-risk-label').textContent  = labels[ai.risk];
+      banner.querySelector('.result-summary').textContent     = summaries[ai.risk];
+      banner.querySelector('.eyebrow').textContent            = 'Risk assessment';
     }
   }
 }
@@ -738,6 +747,19 @@ async function handleSubmit(messageText, detectedSignals) {
       });
 
     if (rpcError) throw rpcError;
+
+    // Extract and store atomic IOCs
+    if (messageText) {
+      const iocs = extractIOCs(messageText);
+      const rows = [
+        ...iocs.urls.map(v    => ({ report_id: reportId, type: 'url',    value: v, context: 'auto-extracted' })),
+        ...iocs.domains.map(v => ({ report_id: reportId, type: 'domain', value: v, context: 'auto-extracted' })),
+        ...iocs.emails.map(v  => ({ report_id: reportId, type: 'email',  value: v, context: 'auto-extracted' })),
+        ...iocs.phones.map(v  => ({ report_id: reportId, type: 'phone',  value: v, context: 'auto-extracted' })),
+        ...iocs.ips.map(v     => ({ report_id: reportId, type: 'ip',     value: v, context: 'auto-extracted' })),
+      ];
+      if (rows.length) await getDb().from('attributes').insert(rows);
+    }
 
     if (uploadedFile && uploadedFile.type.startsWith('image/')) {
       const ext  = uploadedFile.name.split('.').pop();
