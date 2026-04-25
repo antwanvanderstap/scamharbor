@@ -1372,3 +1372,116 @@ h3 {
     width: 100%;
   }
 }
+
+/* ── Pattern detail pages ──────────────────────────────────────────────────── */
+.pattern-learn-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.8rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--accent-strong);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.15s;
+}
+.pattern-learn-more:hover {
+  border-color: var(--accent);
+}
+
+.pattern-detail-hero {
+  padding: 0.6rem 0.4rem 0.8rem;
+  max-width: 720px;
+}
+.pattern-detail-hero h1 {
+  font-size: 1.3rem;
+  line-height: 1.2;
+  margin: 0.15rem 0 0;
+}
+.pattern-detail-hero .hero-text {
+  font-size: 0.85rem;
+  margin: 0.3rem 0 0;
+  line-height: 1.5;
+}
+
+.example-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+.example-card {
+  background: linear-gradient(180deg, rgba(255, 250, 245, 0.95), rgba(249, 240, 230, 0.84));
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 1.1rem 1.2rem;
+}
+.example-scenario {
+  font-weight: 700;
+  font-size: 0.92rem;
+  margin: 0 0 0.5rem;
+  color: var(--ink);
+}
+.example-card p {
+  font-size: 0.85rem;
+  line-height: 1.55;
+  margin: 0;
+  color: var(--muted);
+}
+.example-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-weight: 700;
+  color: var(--accent-strong);
+  margin: 0.7rem 0 0.2rem !important;
+}
+
+.detail-list {
+  display: grid;
+  gap: 0.6rem;
+  padding-left: 1.1rem;
+  margin: 0.8rem 0 0;
+  line-height: 1.6;
+  font-size: 0.9rem;
+}
+.detail-list li {
+  color: var(--ink);
+}
+
+.related-grid {
+  display: grid;
+  gap: 0.8rem;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  margin-top: 0.4rem;
+}
+.related-card {
+  display: block;
+  text-decoration: none;
+  background: linear-gradient(180deg, rgba(255, 250, 245, 0.95), rgba(249, 240, 230, 0.84));
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 0.9rem 1rem;
+  transition: box-shadow 0.15s, transform 0.15s;
+}
+.related-card:hover {
+  box-shadow: 0 6px 20px rgba(38, 24, 8, 0.1);
+  transform: translateY(-2px);
+}
+.related-card .pattern-meta {
+  margin: 0 0 0.3rem;
+  font-size: 0.72rem;
+}
+.related-card strong {
+  font-size: 0.88rem;
+  color: var(--ink);
+}
+
+@media (max-width: 640px) {
+  .example-grid {
+    grid-template-columns: 1fr;
+  }
+  .related-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}

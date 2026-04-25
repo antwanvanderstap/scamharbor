@@ -152,6 +152,7 @@ async function loadLiveFeed() {
 
 const patterns = [
   {
+    slug: "impersonation",
     title: "Impersonation",
     meta: "Looks official, but isn't",
     description:
@@ -163,6 +164,7 @@ const patterns = [
     ]
   },
   {
+    slug: "urgency",
     title: "Urgency and panic",
     meta: "Act now or lose access",
     description:
@@ -174,6 +176,7 @@ const patterns = [
     ]
   },
   {
+    slug: "relationship-grooming",
     title: "Relationship grooming",
     meta: "Trust first, request later",
     description:
@@ -185,6 +188,7 @@ const patterns = [
     ]
   },
   {
+    slug: "padlock-myth",
     title: "The padlock means nothing",
     meta: "Secure connection ≠ safe site",
     description:
@@ -196,6 +200,7 @@ const patterns = [
     ]
   },
   {
+    slug: "domain-tricks",
     title: "The real domain hides in plain sight",
     meta: "paypal.com.evil.net is not PayPal",
     description:
@@ -207,6 +212,7 @@ const patterns = [
     ]
   },
   {
+    slug: "one-time-codes",
     title: "Your one-time code is your front door key",
     meta: "No legitimate service will ever ask for it",
     description:
@@ -218,6 +224,7 @@ const patterns = [
     ]
   },
   {
+    slug: "caller-id-spoofing",
     title: "Caller ID is trivially faked",
     meta: "That number on your screen proves nothing",
     description:
@@ -229,6 +236,7 @@ const patterns = [
     ]
   },
   {
+    slug: "advance-fee-fraud",
     title: "Pay to receive is always fraud",
     meta: "Legitimate prizes never need a release fee",
     description:
@@ -240,6 +248,7 @@ const patterns = [
     ]
   },
   {
+    slug: "emotion-attack-surface",
     title: "Emotion is the attack surface",
     meta: "Fear, excitement, and urgency impair judgment by design",
     description:
@@ -919,6 +928,7 @@ function renderPatterns() {
           <ul class="pattern-list">
             ${pattern.tips.map((tip) => `<li>${tip}</li>`).join("")}
           </ul>
+          ${pattern.slug ? `<a class="pattern-learn-more" href="./patterns/${pattern.slug}.html">Full guide →</a>` : ""}
         </article>
       `
     )

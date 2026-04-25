@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Domain Tricks | Scam Harbor Pattern Guide</title>
+    <meta name="description" content="How scammers use subdomain tricks and lookalike domains to make a URL look trustworthy — and how to find the real domain in any link." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="hero hero--compact">
+        <nav class="topbar">
+          <div class="brand">
+            <a href="../index.html" class="brand-link">
+              <span class="brand-mark">SH</span>
+              <div>
+                <p class="brand-name">Scam Harbor</p>
+                <p class="brand-tag">Community scam awareness</p>
+              </div>
+            </a>
+          </div>
+          <a class="nav-link" href="../index.html#learn">← Patterns</a>
+        </nav>
+        <div class="pattern-detail-hero">
+          <p class="eyebrow">Pattern guide</p>
+          <h1>The real domain hides in plain sight</h1>
+          <p class="hero-text">People read left to right and stop at the first familiar word. Scammers exploit this by placing trusted brand names where they can be seen but don't actually control anything.</p>
+        </div>
+      </header>
+
+      <main>
+        <section class="section">
+          <div class="section-heading stacked">
+            <p class="eyebrow">How it works</p>
+            <h2>The mechanism</h2>
+          </div>
+          <p>In a URL, the "real" domain — the one that actually controls the server — is the name immediately to the left of the first single forward slash (<code>/</code>). Everything to the left of that is a subdomain the attacker can freely configure. Everything to the right is a path on that server.</p>
+          <p>So in <code>paypal.com.secure-verify.net/login</code>, the actual domain is <code>secure-verify.net</code>. The attacker registered <code>secure-verify.net</code> and created a subdomain called <code>paypal.com</code> under it. The familiar name appears first in the URL, but it is entirely controlled by the scammer. Browsers display the full URL, but most people scan for the brand name and stop there.</p>
+          <p>A second technique is the lookalike domain: registering a name that is visually similar to the real one — <code>paypa1.com</code> (with a 1 instead of an l), <code>paypal-secure.com</code>, or <code>paypal.com.co</code>. These are genuinely different domains with no connection to the real company.</p>
+        </section>
+
+        <section class="section">
+          <div class="section-heading stacked">
+            <p class="eyebrow">Real examples</p>
+            <h2>What this looks like in practice</h2>
+          </div>
+          <div class="example-grid">
+            <div class="example-card">
+              <p class="example-scenario">Subdomain impersonation: <code>apple.com.id-verify.ru</code></p>
+              <p class="example-label">What happened</p>
+              <p>An email claimed an Apple ID had been locked and linked to <code>https://apple.com.id-verify.ru/unlock</code>. The domain <code>id-verify.ru</code> was registered by the attacker. Victims who noticed "apple.com" at the start believed they were on Apple's site.</p>
+            </div>
+            <div class="example-card">
+              <p class="example-scenario">Lookalike domain: <code>rn1crosoft.com</code></p>
+              <p class="example-label">What happened</p>
+              <p>A fake Microsoft support email linked to a domain where the "m" in microsoft had been replaced with "rn1" — nearly identical in many fonts. The page prompted users to enter their Microsoft account credentials to resolve a "billing issue".</p>
+            </div>
+            <div class="example-card">
+              <p class="example-scenario">Extra words: <code>amazon-security-alert.com</code></p>
+              <p class="example-label">What happened</p>
+              <p>A domain with Amazon's name as the first word of a hyphenated string was registered to host a fake account verification page. Users receiving "unusual sign-in activity" emails clicked through without noticing the domain had no connection to Amazon.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="section-heading stacked">
+            <p class="eyebrow">How to read a domain</p>
+            <h2>Finding the real domain in any URL</h2>
+          </div>
+          <ul class="detail-list">
+            <li>Find the first <code>/</code> after <code>https://</code> — the real domain is everything between <code>://</code> and that slash.</li>
+            <li>Within that domain string, read from right to left: <code>net</code> → <code>secure-verify</code> → <code>paypal.com</code>. The registerable part is the last two components before the TLD: <code>secure-verify.net</code>.</li>
+            <li>If the domain has more than two or three components, the last registerable name is the one that matters — everything before it is a subdomain anyone can create.</li>
+            <li>On mobile, press and hold a link before tapping — most browsers show the full URL in a preview.</li>
+          </ul>
+        </section>
+
+        <section class="section response-section">
+          <div class="response-card">
+            <div class="section-heading stacked">
+              <p class="eyebrow">Action steps</p>
+              <h2>What to do if you see this</h2>
+            </div>
+            <ol class="response-list">
+              <li>Before clicking any link in a message, hover over it (desktop) or long-press it (mobile) to see the full URL.</li>
+              <li>Identify the real domain using the right-to-left reading method above. If it doesn't match the company's actual domain exactly, don't proceed.</li>
+              <li>Navigate directly to the service by typing the known-good domain into your browser, not through the message link.</li>
+              <li>Report the phishing URL to the relevant brand's abuse team and to your email or message platform.</li>
+            </ol>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="section-heading stacked">
+            <p class="eyebrow">Often used together</p>
+            <h2>Related patterns</h2>
+          </div>
+          <div class="related-grid">
+            <a class="related-card" href="./padlock-myth.html">
+              <p class="pattern-meta">Secure connection ≠ safe site</p>
+              <strong>The padlock myth</strong>
+            </a>
+            <a class="related-card" href="./impersonation.html">
+              <p class="pattern-meta">Looks official, but isn't</p>
+              <strong>Impersonation</strong>
+            </a>
+            <a class="related-card" href="./urgency.html">
+              <p class="pattern-meta">Act now or lose access</p>
+              <strong>Urgency and panic</strong>
+            </a>
+          </div>
+        </section>
+
+        <section class="section cta-section">
+          <div class="cta-card">
+            <div>
+              <p class="eyebrow">Message checker</p>
+              <h2>Got a suspicious message?</h2>
+              <p class="hero-text">Paste it into the checker and get an instant risk assessment.</p>
+            </div>
+            <a class="button button-primary cta-button" href="../check.html">Check a message →</a>
+          </div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

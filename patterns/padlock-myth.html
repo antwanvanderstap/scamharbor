@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>The Padlock Myth | Scam Harbor Pattern Guide</title>
+    <meta name="description" content="HTTPS and the padlock icon don't mean a site is safe — they only mean your connection is encrypted. Here's what that actually tells you." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="hero hero--compact">
+        <nav class="topbar">
+          <div class="brand">
+            <a href="../index.html" class="brand-link">
+              <span class="brand-mark">SH</span>
+              <div>
+                <p class="brand-name">Scam Harbor</p>
+                <p class="brand-tag">Community scam awareness</p>
+              </div>
+            </a>
+          </div>
+          <a class="nav-link" href="../index.html#learn">← Patterns</a>
+        </nav>
+        <div class="pattern-detail-hero">
+          <p class="eyebrow">Pattern guide</p>
+          <h1>The padlock means nothing</h1>
+          <p class="hero-text">A padlock in the browser address bar only means your connection is encrypted — it says nothing about whether the site owner is trustworthy or even real.</p>
+        </div>
+      </header>
+
+      <main>
+        <section class="section">
+          <div class="section-heading stacked">
+            <p class="eyebrow">How it works</p>
+            <h2>The mechanism</h2>
+          </div>
+          <p>For years, internet safety advice told people to look for the padlock before trusting a site. That advice made sense in an era when HTTPS certificates cost hundreds of dollars and required manual verification. Today, any scammer can get a free, automatically issued TLS certificate from services like Let's Encrypt in under a minute — no identity check required.</p>
+          <p>HTTPS encrypts the data travelling between your browser and the server. That's genuinely useful: it stops someone on the same network from reading your passwords in transit. But it makes no claim about who is on the other end of that encrypted tunnel. A perfectly encrypted connection to a fake bank login page is still a fake bank login page. The padlock is a statement about the road, not the destination.</p>
+        </section>
+
+        <section class="section">
+          <div class="section-heading stacked">
+            <p class="eyebrow">Real examples</p>
+            <h2>What this looks like in practice</h2>
+          </div>
+          <div class="example-grid">
+            <div class="example-card">
+              <p class="example-scenario">Phishing page with valid HTTPS</p>
+              <p class="example-label">What happened</p>
+              <p>A phishing campaign targeting a major bank's customers sent emails with a link to <code>https://secure-banking-verify.com</code>. The site had a padlock, a convincing login page, and even a fake account summary page after "login" — while silently forwarding credentials to the attacker.</p>
+            </div>
+            <div class="example-card">
+              <p class="example-scenario">Fake payment portal for a marketplace sale</p>
+              <p class="example-label">What happened</p>
+              <p>A buyer on a peer-to-peer marketplace sent a payment link for a high-value item. The URL was HTTPS, the page looked like a legitimate payment processor, and it even showed a success animation — but no funds were transferred and the seller lost the item.</p>
+            </div>
+            <div class="example-card">
+              <p class="example-scenario">Support ticket redirected to a scam domain</p>
+              <p class="example-label">What happened</p>
+              <p>A customer contacted software support and was redirected to <code>https://support-helpdesk-ticket.com</code> for "remote assistance". The padlock was present. The site installed remote access software that gave the attacker full control of the victim's computer.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="section-heading stacked">
+            <p class="eyebrow">Red flags</p>
+            <h2>Warning signs to look for</h2>
+          </div>
+          <ul class="detail-list">
+            <li>The domain in the address bar does not exactly match the company's official domain — even a single added word or different TLD is significant.</li>
+            <li>You arrived at the page by clicking a link in an email, DM, or SMS rather than navigating there yourself.</li>
+            <li>The page asks for credentials, card details, or identity documents, and the URL is unfamiliar.</li>
+            <li>The site looks slightly off — fonts that don't quite match, placeholder text, images that don't load cleanly, footers with broken links.</li>
+          </ul>
+        </section>
+
+        <section class="section response-section">
+          <div class="response-card">
+            <div class="section-heading stacked">
+              <p class="eyebrow">Action steps</p>
+              <h2>What to do if you see this</h2>
+            </div>
+            <ol class="response-list">
+              <li>Before entering any credentials or payment details, look at the full domain name in the address bar — not just the padlock icon.</li>
+              <li>If you arrived via a link, close the tab and navigate to the site directly from a bookmark or search result you trust.</li>
+              <li>Use a password manager: it will refuse to autofill credentials on a fake domain, which is a reliable alarm signal.</li>
+              <li>If you have already entered credentials, assume them compromised — change your password immediately on the real site and check for active sessions.</li>
+            </ol>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="section-heading stacked">
+            <p class="eyebrow">Often used together</p>
+            <h2>Related patterns</h2>
+          </div>
+          <div class="related-grid">
+            <a class="related-card" href="./domain-tricks.html">
+              <p class="pattern-meta">paypal.com.evil.net is not PayPal</p>
+              <strong>Domain tricks</strong>
+            </a>
+            <a class="related-card" href="./impersonation.html">
+              <p class="pattern-meta">Looks official, but isn't</p>
+              <strong>Impersonation</strong>
+            </a>
+            <a class="related-card" href="./urgency.html">
+              <p class="pattern-meta">Act now or lose access</p>
+              <strong>Urgency and panic</strong>
+            </a>
+          </div>
+        </section>
+
+        <section class="section cta-section">
+          <div class="cta-card">
+            <div>
+              <p class="eyebrow">Message checker</p>
+              <h2>Got a suspicious message?</h2>
+              <p class="hero-text">Paste it into the checker and get an instant risk assessment.</p>
+            </div>
+            <a class="button button-primary cta-button" href="../check.html">Check a message →</a>
+          </div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>One-Time Codes | Scam Harbor Pattern Guide</title>
+    <meta name="description" content="Why sharing a verification code with anyone is always wrong — and how attackers use social engineering to get you to read one out loud." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="hero hero--compact">
+        <nav class="topbar">
+          <div class="brand">
+            <a href="../index.html" class="brand-link">
+              <span class="brand-mark">SH</span>
+              <div>
+                <p class="brand-name">Scam Harbor</p>
+                <p class="brand-tag">Community scam awareness</p>
+              </div>
+            </a>
+          </div>
+          <a class="nav-link" href="../index.html#learn">← Patterns</a>
+        </nav>
+        <div class="pattern-detail-hero">
+          <p class="eyebrow">Pattern guide</p>
+          <h1>Your one-time code is your front door key</h1>
+          <p class="hero-text">A verification code sent to your phone is designed to be entered by you, on the real site. The moment someone asks you to read it back, they are using it to log in as you right now.</p>
+        </div>
+      </header>
+
+      <main>
+        <section class="section">
+          <div class="section-heading stacked">
+            <p class="eyebrow">How it works</p>
+            <h2>The mechanism</h2>
+          </div>
+          <p>Two-factor authentication works by requiring something you know (your password) and something you have (your phone, receiving a code). If an attacker already has your password — through a previous data breach, phishing, or credential stuffing — the only barrier between them and your account is that code.</p>
+          <p>The attack is real-time. The scammer enters your credentials on the legitimate site, which triggers a code to be sent to your phone. They then call or message you, pretending to be support or security, and ask you to "confirm" the code you just received. The moment you read it, they enter it and gain access. The call may already have ended by the time you realise what happened.</p>
+          <p>The same mechanism is used for SIM swap attacks: the attacker convinces your mobile carrier to transfer your number to their SIM, so all future codes go to them instead.</p>
+        </section>
+
+        <section class="section">
+          <div class="section-heading stacked">
+            <p class="eyebrow">Real examples</p>
+            <h2>What this looks like in practice</h2>
+          </div>
+          <div class="example-grid">
+            <div class="example-card">
+              <p class="example-scenario">Fake platform support asking to "verify your identity"</p>
+              <p class="example-label">What happened</p>
+              <p>A scammer claiming to be Instagram support contacted a creator about a copyright issue. They said they needed to verify the account and would send a code. Seconds later, a legitimate Instagram 2FA code arrived on the creator's phone. They read it out — and lost the account immediately.</p>
+            </div>
+            <div class="example-card">
+              <p class="example-scenario">Bank fraud team "testing" a suspicious transaction</p>
+              <p class="example-label">What happened</p>
+              <p>A caller claiming to be from the bank's fraud department said they had detected a suspicious login and needed to verify the account holder. They asked the customer to confirm a code they would receive by text. The code was a real bank login token. The attacker drained the account.</p>
+            </div>
+            <div class="example-card">
+              <p class="example-scenario">Marketplace buyer "accidentally" sends payment to wrong number</p>
+              <p class="example-label">What happened</p>
+              <p>A buyer on a second-hand marketplace told the seller they had accidentally sent a payment to the wrong number and asked if the seller had received a code by mistake. There was no payment — the attacker was attempting to recover a code they had triggered during a password reset on the seller's email.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="section-heading stacked">
+            <p class="eyebrow">Red flags</p>
+            <h2>Warning signs to look for</h2>
+          </div>
+          <ul class="detail-list">
+            <li>Anyone asking you to share, read aloud, forward, or screenshot a code you just received — regardless of who they claim to be.</li>
+            <li>You receive a code you did not request. This means someone else initiated a login or password reset on your account using your credentials.</li>
+            <li>The caller asks you to "stay on the line" while you check your messages — this keeps you from pausing or telling someone else.</li>
+            <li>The request is framed as verification of your identity, not as login — designed to sound like you're being protected rather than compromised.</li>
+          </ul>
+        </section>
+
+        <section class="section response-section">
+          <div class="response-card">
+            <div class="section-heading stacked">
+              <p class="eyebrow">Action steps</p>
+              <h2>What to do if you see this</h2>
+            </div>
+            <ol class="response-list">
+              <li>Never share a one-time code with anyone, for any reason, ever. The request itself is the attack.</li>
+              <li>If you receive an unexpected code, treat it as evidence that someone has your password — go directly to the real service and change it.</li>
+              <li>Hang up on anyone who asks you to read a code. Real support teams do not need it.</li>
+              <li>If you already shared a code, go immediately to the affected account, end all active sessions, change your password, and contact the platform's real support.</li>
+              <li>Consider switching to an authenticator app (like Authy or Google Authenticator) which generates codes locally — this removes the SMS interception risk entirely.</li>
+            </ol>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="section-heading stacked">
+            <p class="eyebrow">Often used together</p>
+            <h2>Related patterns</h2>
+          </div>
+          <div class="related-grid">
+            <a class="related-card" href="./impersonation.html">
+              <p class="pattern-meta">Looks official, but isn't</p>
+              <strong>Impersonation</strong>
+            </a>
+            <a class="related-card" href="./caller-id-spoofing.html">
+              <p class="pattern-meta">That number on your screen proves nothing</p>
+              <strong>Caller ID spoofing</strong>
+            </a>
+            <a class="related-card" href="./urgency.html">
+              <p class="pattern-meta">Act now or lose access</p>
+              <strong>Urgency and panic</strong>
+            </a>
+          </div>
+        </section>
+
+        <section class="section cta-section">
+          <div class="cta-card">
+            <div>
+              <p class="eyebrow">Message checker</p>
+              <h2>Got a suspicious message?</h2>
+              <p class="hero-text">Paste it into the checker and get an instant risk assessment.</p>
+            </div>
+            <a class="button button-primary cta-button" href="../check.html">Check a message →</a>
+          </div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>
