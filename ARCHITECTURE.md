@@ -55,8 +55,9 @@ The stack is intentionally minimal: a static front end hosted on Netlify, backed
 │                                                                     │
 │  ┌─────────────────────────────────────────────────────────────┐   │
 │  │  Edge Functions  (Deno / TypeScript)                        │   │
-│  │  ├─ enrich-iocs   — URLhaus proxy for IOC lookups           │   │
-│  │  └─ misp-feed     — MISP-compatible JSON threat feed        │   │
+│  │  ├─ enrich-iocs       — URLhaus proxy for IOC lookups       │   │
+│  │  ├─ analyse-message   — Claude Haiku scam analysis          │   │
+│  │  └─ misp-feed         — MISP-compatible JSON threat feed    │   │
 │  └─────────────────────────────────────────────────────────────┘   │
 └────────────┬─────────────────────────────┬──────────────────────────┘
              │                             │
@@ -160,5 +161,5 @@ External MISP instance (or curl)
 | 2 | Moderation UI not built | Submitted reports remain in pending state indefinitely | Build moderator dashboard (requires auth first) |
 | 3 | Community feed uses static seed data | Live submissions not shown on index.html | Replace hardcoded `reports[]` in app.js with a Supabase query |
 | 4 | `enrich-iocs` edge function not deployed | IOC enrichment silently fails | Run: `npx supabase functions deploy enrich-iocs --project-ref fahdvfrhwgyymmzhrmay` |
-| 5 | `scamharbor-api/` directory | Dead code (old Node/Express/MariaDB backend) | Delete the directory |
+| 5 | `analyse-message` edge function not deployed | AI analysis silently fails, regex-only result shown | Run: `npx supabase functions deploy analyse-message --project-ref fahdvfrhwgyymmzhrmay` — requires `ANTHROPIC_API_KEY` secret set in Supabase |
 | 6 | No rate limiting on submissions | Spam risk | Add Supabase Edge Function middleware or Netlify rate-limit rules |

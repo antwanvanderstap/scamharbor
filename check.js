@@ -468,19 +468,40 @@ dropZone.addEventListener('dragleave', (e) => { if (!dropZone.contains(e.related
 dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('drag-over'); loadFile(e.dataTransfer.files[0]); });
 removeFileBtn.addEventListener('click', (e) => { e.stopPropagation(); clearFile(); });
 
+// ── AI analysis via Claude (edge function) ────────────────────────────────────
+async function analyseWithClaude(text, messageType) {
+  const { data, error } = await getDb().functions.invoke('analyse-message', {
+    body: { text, messageType }
+  });
+  if (error) throw error;
+  return data;
+}
+
 // ── Analyse ───────────────────────────────────────────────────────────────────
-analyseBtn.addEventListener('click', () => {
-  const text     = messageInput.value;
-  const hasFile  = !!uploadedFile;
+analyseBtn.addEventListener('click', async () => {
+  const text      = messageInput.value;
+  const hasFile   = !!uploadedFile;
   const imageOnly = hasFile && !text.trim() && uploadedFile?.type.startsWith('image/');
 
-  const { risk, signals, category } = imageOnly
-    ? { risk: 'inconclusive', signals: [], category: null }
+  const regexResult = imageOnly
+    ? { risk: 'inconclusive', signals: [], category: null, score: 0 }
     : analyseMessage(text);
 
-  renderResult(risk, signals, category, text, imageOnly);
+  // Show regex result immediately so there's no blank wait
+  renderResult(regexResult.risk, regexResult.signals, regexResult.category, text, imageOnly, null);
   clearBtn.classList.remove('hidden');
   checkResult.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  // For non-image messages, always call Claude to enrich the result
+  if (!imageOnly && text.trim()) {
+    showAiPending();
+    try {
+      const aiResult = await analyseWithClaude(text, selectedType?.id ?? null);
+      updateResultWithAi(aiResult);
+    } catch {
+      showAiFailed();
+    }
+  }
 });
 
 clearBtn.addEventListener('click', () => {
@@ -497,8 +518,52 @@ clearBtn.addEventListener('click', () => {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 
+// ── AI result helpers ─────────────────────────────────────────────────────────
+function showAiPending() {
+  const el = document.getElementById('ai-analysis');
+  if (el) el.innerHTML = `<p class="ai-pending">Analysing with AI <span class="ai-dots">…</span></p>`;
+}
+
+function showAiFailed() {
+  const el = document.getElementById('ai-analysis');
+  if (el) el.innerHTML = `<p class="ai-unavailable">AI analysis unavailable — deploy the analyse-message edge function to enable this.</p>`;
+}
+
+function updateResultWithAi(ai) {
+  const el = document.getElementById('ai-analysis');
+  if (!el) return;
+
+  const riskClass = { high: 'risk-high', medium: 'risk-medium', low: 'risk-low' }[ai.risk] ?? '';
+  const confLabel = { high: 'High confidence', medium: 'Medium confidence', low: 'Low confidence' }[ai.confidence] ?? '';
+  const signalHTML = ai.signals?.length
+    ? ai.signals.map(s => `<span class="badge">${s}</span>`).join('')
+    : `<span class="badge">None detected</span>`;
+
+  el.innerHTML = `
+    <div class="ai-result">
+      <p class="eyebrow">AI analysis <span class="ai-badge">Claude</span></p>
+      <p class="ai-risk ${riskClass}">${{ high: 'High risk', medium: 'Watch closely', low: 'Looks okay' }[ai.risk] ?? ai.risk}</p>
+      <p class="ai-reasoning">${ai.reasoning}</p>
+      ${ai.signals?.length ? `<div class="report-tags" style="margin-top:0.5rem">${signalHTML}</div>` : ''}
+      <p class="ai-confidence">${confLabel}</p>
+    </div>`;
+
+  // Upgrade the risk banner if Claude rates it higher than regex did
+  const riskOrder = { low: 0, medium: 1, high: 2 };
+  const currentRisk = checkResult.querySelector('.result-risk')?.dataset.risk ?? 'low';
+  if ((riskOrder[ai.risk] ?? 0) > (riskOrder[currentRisk] ?? 0)) {
+    const banner = checkResult.querySelector('.result-risk');
+    if (banner) {
+      banner.className = `result-risk ${riskClass}`;
+      banner.dataset.risk = ai.risk;
+      const labels = { high: 'High risk', medium: 'Watch closely', low: 'Looks okay' };
+      banner.querySelector('.result-risk-label').textContent = labels[ai.risk];
+    }
+  }
+}
+
 // ── Render result ─────────────────────────────────────────────────────────────
-function renderResult(risk, signals, category, text, imageOnly) {
+function renderResult(risk, signals, category, text, imageOnly, _unused) {
   const riskLabels = { high: 'High risk', medium: 'Watch closely', low: 'Looks okay', inconclusive: 'Cannot assess yet' };
   const riskClasses = { high: 'risk-high', medium: 'risk-medium', low: 'risk-low', inconclusive: 'risk-inconclusive' };
   const riskSummaries = {
@@ -565,15 +630,16 @@ function renderResult(risk, signals, category, text, imageOnly) {
 
   checkResult.classList.remove('hidden');
   checkResult.innerHTML = `
-    <div class="result-risk ${riskClasses[risk]}">
-      <p class="eyebrow">Risk assessment</p>
+    <div class="result-risk ${riskClasses[risk]}" data-risk="${risk}">
+      <p class="eyebrow">Quick assessment</p>
       <p class="result-risk-label">${riskLabels[risk]}</p>
       <p class="result-summary">${riskSummaries[risk]}</p>
     </div>
+    <div id="ai-analysis" class="ai-analysis"></div>
     ${imageNote}
     ${category ? `<div class="result-row"><p class="result-row-label">Possible type</p><span class="pill">${category}</span></div>` : ''}
     <div class="result-row">
-      <p class="result-row-label">Warning signals found</p>
+      <p class="result-row-label">Pattern signals found</p>
       <div class="report-tags">${signalHTML}</div>
     </div>
     <div class="result-action">

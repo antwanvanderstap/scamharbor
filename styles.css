@@ -933,6 +933,79 @@ h3 {
   line-height: 1.6;
 }
 
+/* ── AI analysis block ────────────────────────────────────────────────────── */
+.ai-analysis {
+  min-height: 0;
+}
+
+.ai-analysis:not(:empty) {
+  border-top: 1px solid var(--line);
+  padding-top: 0.9rem;
+}
+
+.ai-pending {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.ai-dots {
+  display: inline-block;
+  animation: ai-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes ai-pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.3; }
+}
+
+.ai-unavailable {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.ai-result {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.ai-badge {
+  display: inline-block;
+  background: #6c47ff;
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 0.1em 0.45em;
+  border-radius: 4px;
+  vertical-align: middle;
+  margin-left: 0.35rem;
+}
+
+.ai-risk {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.ai-risk.risk-high   { color: var(--accent-strong); }
+.ai-risk.risk-medium { color: #8a6200; }
+.ai-risk.risk-low    { color: var(--teal); }
+
+.ai-reasoning {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.ai-confidence {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+/* ── IOC enrich block ─────────────────────────────────────────────────────── */
 .ioc-enrich {
   min-height: 0;
 }
