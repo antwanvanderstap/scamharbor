@@ -593,22 +593,33 @@ h3 {
 
 /* ── CTA section (index.html) ──────────────────────────────────────────────── */
 .cta-section {
-  padding: 2.5rem;
+  padding: 1.2rem 1.8rem;
 }
 
 .cta-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 2rem;
+  gap: 1.2rem;
   flex-wrap: wrap;
+}
+
+.cta-card h2 {
+  font-size: 1.2rem;
+  margin: 0.15rem 0 0;
+}
+
+.cta-card .hero-text {
+  font-size: 0.9rem;
+  margin: 0.35rem 0 0;
+  line-height: 1.45;
 }
 
 .cta-button {
   flex-shrink: 0;
-  font-size: 1rem;
-  padding: 0 1.6rem;
-  min-height: 52px;
+  font-size: 0.95rem;
+  padding: 0 1.4rem;
+  min-height: 44px;
 }
 
 /* ── Check page ────────────────────────────────────────────────────────────── */
