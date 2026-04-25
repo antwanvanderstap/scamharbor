@@ -183,6 +183,72 @@ const patterns = [
       "Repeated emotional pressure is a red flag.",
       "Talk to a trusted person before sending money or personal documents."
     ]
+  },
+  {
+    title: "The padlock means nothing",
+    meta: "Secure connection ≠ safe site",
+    description:
+      "Most people were taught to look for the padlock before trusting a site. But HTTPS only encrypts the connection between your browser and the server — it says nothing about who owns that server. Scam sites get certificates for free in minutes.",
+    tips: [
+      "A padlock on a login page does not mean the site is legitimate.",
+      "Check the full domain name, not just the icon in the address bar.",
+      "When in doubt, navigate to the site yourself instead of clicking a link."
+    ]
+  },
+  {
+    title: "The real domain hides in plain sight",
+    meta: "paypal.com.evil.net is not PayPal",
+    description:
+      "People read left to right and stop at the first familiar word. In a URL like paypal.com.secure-verify.net, the actual domain is secure-verify.net — the attacker just added paypal.com as a subdomain prefix they control.",
+    tips: [
+      "The real domain is always the part immediately before the first single slash.",
+      "Ignore everything to the left of the last dot-separated name before that slash.",
+      "On mobile, press and hold a link to preview the full URL before opening it."
+    ]
+  },
+  {
+    title: "Your one-time code is your front door key",
+    meta: "No legitimate service will ever ask for it",
+    description:
+      "A verification code sent to your phone is designed to be entered by you, on the real site, to prove it is you. The moment someone asks you to read it back — by call, chat, or DM — they are using it to log in as you right now.",
+    tips: [
+      "Never read a one-time code aloud or forward it to anyone, ever.",
+      "The request itself is the attack — hang up or close the chat immediately.",
+      "Real support staff have other ways to verify your identity without needing your code."
+    ]
+  },
+  {
+    title: "Caller ID is trivially faked",
+    meta: "That number on your screen proves nothing",
+    description:
+      "Displaying any phone number — including your bank's exact helpline — costs an attacker a few dollars and takes minutes to set up. A call appearing to come from a trusted number is not evidence that the caller is who they claim to be.",
+    tips: [
+      "Never share PINs, codes, or passwords with someone who called you, regardless of the number shown.",
+      "Hang up and call back using the number printed on your card or the official website.",
+      "Your bank will never call and ask you to confirm your full card number or move money to a 'safe account'."
+    ]
+  },
+  {
+    title: "Pay to receive is always fraud",
+    meta: "Legitimate prizes never need a release fee",
+    description:
+      "Any situation where you must pay an upfront fee — taxes, processing, customs, insurance, legal clearance — to unlock money, a prize, a job offer, or a loan is a single scam wearing hundreds of different costumes. The fee is the product. There is no prize.",
+    tips: [
+      "Legitimate lottery wins, inheritances, and job offers do not require payment to release.",
+      "Each fee payment is followed by another reason a further fee is needed.",
+      "Once money is sent via wire transfer, gift card, or crypto, it cannot be recovered."
+    ]
+  },
+  {
+    title: "Emotion is the attack surface",
+    meta: "Fear, excitement, and urgency impair judgment by design",
+    description:
+      "Scammers deliberately engineer emotional states — account suspension panic, prize excitement, romantic interest, investment envy — because strong emotion compresses the gap between seeing a message and acting on it. The feeling of urgency is not accidental; it is the mechanism.",
+    tips: [
+      "Notice when a message is making you feel rushed, scared, flattered, or excited.",
+      "That emotional reaction is itself a warning sign worth pausing on.",
+      "Any decision involving money or personal data deserves at least one slow breath and a second opinion."
+    ]
   }
 ];
 
