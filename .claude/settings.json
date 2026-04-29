@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(brew --version)",
+      "Bash(curl -s https://api.github.com/repos/supabase/cli/releases/latest)"
+    ]
+  }
+}
