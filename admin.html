@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Moderation Queue | Scam Harbor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
+    <style>
+      /* ── Login gate ──────────────────────────────────────────────────────────── */
+      .login-gate {
+        max-width: 400px;
+        margin: 0 auto;
+        padding: 2rem 0;
+      }
+      .login-gate h2 { margin: 0.3rem 0 0; }
+      .login-form {
+        display: grid;
+        gap: 0.85rem;
+        margin-top: 1.4rem;
+      }
+
+      /* ── Stats + tabs ─────────────────────────────────────────────────────────── */
+      .queue-stats {
+        display: flex;
+        gap: 2rem;
+        margin-bottom: 1.6rem;
+      }
+      .queue-stat { display: flex; flex-direction: column; gap: 0.15rem; }
+      .queue-stat-num {
+        font-family: "Space Grotesk", sans-serif;
+        font-size: 2.2rem;
+        font-weight: 700;
+        line-height: 1;
+      }
+      .queue-stat-label {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.09em;
+        font-weight: 700;
+        color: var(--muted);
+      }
+
+      .queue-tabs {
+        display: flex;
+        gap: 0;
+        margin-bottom: 1.5rem;
+        border-bottom: 1px solid var(--line);
+      }
+      .queue-tab {
+        background: none;
+        border: none;
+        border-bottom: 3px solid transparent;
+        padding: 0.5rem 0.1rem;
+        margin-right: 1.4rem;
+        margin-bottom: -1px;
+        font: inherit;
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: var(--muted);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        transition: color 140ms ease;
+      }
+      .queue-tab:hover { color: var(--ink); }
+      .queue-tab.active { color: var(--ink); border-bottom-color: var(--accent); }
+      .queue-tab-count {
+        font-size: 0.7rem;
+        font-weight: 700;
+        padding: 0.1em 0.5em;
+        border-radius: 999px;
+        background: rgba(212, 82, 34, 0.12);
+        color: var(--accent-strong);
+      }
+      .queue-tab.active .queue-tab-count { background: var(--accent); color: white; }
+
+      /* ── Moderation card ──────────────────────────────────────────────────────── */
+      .mod-card {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 1.25rem 1.5rem;
+        margin-bottom: 1rem;
+        display: grid;
+        gap: 0.9rem;
+        animation: riseIn 300ms ease both;
+      }
+
+      .mod-card-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .mod-card-meta {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+      }
+      .mod-report-id {
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .mod-submitted { font-size: 0.78rem; color: var(--muted); }
+
+      .mod-card-title { margin: 0; font-size: 1.1rem; line-height: 1.3; }
+
+      .mod-message {
+        background: rgba(31, 31, 27, 0.03);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 0.85rem 1rem;
+        display: grid;
+        gap: 0.45rem;
+      }
+      .mod-message-text {
+        margin: 0;
+        font-size: 0.9rem;
+        line-height: 1.7;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .mod-expand-btn {
+        background: none;
+        border: none;
+        font: inherit;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--accent-strong);
+        cursor: pointer;
+        padding: 0;
+        text-align: left;
+      }
+      .mod-expand-btn:hover { text-decoration: underline; }
+      .mod-no-text { margin: 0; font-size: 0.88rem; color: var(--muted); font-style: italic; }
+
+      .mod-iocs {
+        display: grid;
+        gap: 0.4rem;
+        padding-top: 0.6rem;
+        border-top: 1px solid var(--line);
+      }
+      .ioc-row {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        flex-wrap: wrap;
+      }
+      .ioc-type-label {
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+        min-width: 52px;
+      }
+      .mod-ioc-tag {
+        font-family: ui-monospace, monospace;
+        font-size: 0.77rem;
+        background: rgba(15, 124, 130, 0.08);
+        color: var(--teal);
+        border: 1px solid rgba(15, 124, 130, 0.18);
+        border-radius: 5px;
+        padding: 0.1em 0.45em;
+        word-break: break-all;
+      }
+
+      /* ── Actions row ──────────────────────────────────────────────────────────── */
+      .mod-actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        padding-top: 0.8rem;
+        border-top: 1px solid var(--line);
+      }
+      .mod-severity { display: flex; align-items: center; gap: 0.7rem; }
+      .mod-severity-label {
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+      }
+      .sev-group {
+        display: flex;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .sev-btn {
+        background: rgba(255, 255, 255, 0.6);
+        border: none;
+        border-right: 1px solid var(--line);
+        padding: 0.35rem 0.8rem;
+        font: inherit;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--muted);
+        cursor: pointer;
+        transition: background 140ms ease, color 140ms ease;
+      }
+      .sev-btn:last-child { border-right: none; }
+      .sev-btn:hover { background: rgba(255,255,255,0.95); color: var(--ink); }
+      .sev-btn.active.sev-low    { background: rgba(15,124,130,0.13);  color: var(--teal); }
+      .sev-btn.active.sev-medium { background: rgba(228,165,29,0.15);  color: #8a6200; }
+      .sev-btn.active.sev-high   { background: rgba(212,82,34,0.13);   color: var(--accent-strong); }
+
+      .mod-btns { display: flex; gap: 0.6rem; }
+      .mod-dismiss-btn {
+        background: rgba(255,255,255,0.6);
+        border: 1px solid var(--line);
+        color: var(--muted);
+        min-height: 40px;
+        padding: 0 1rem;
+        font-size: 0.88rem;
+      }
+      .mod-dismiss-btn:hover {
+        background: rgba(212,82,34,0.05);
+        border-color: rgba(212,82,34,0.3);
+        color: var(--accent-strong);
+      }
+      .mod-approve-btn { min-height: 40px; padding: 0 1.25rem; font-size: 0.88rem; }
+
+      .mod-card-status {
+        font-size: 0.85rem;
+        font-weight: 600;
+        min-height: 0;
+        margin: 0;
+      }
+
+      @media (max-width: 640px) {
+        .mod-actions { flex-direction: column; align-items: flex-start; }
+        .mod-btns { width: 100%; }
+        .mod-approve-btn, .mod-dismiss-btn { flex: 1; justify-content: center; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="hero hero--compact">
+        <nav class="topbar">
+          <div class="brand">
+            <a href="./index.html" class="brand-link">
+              <span class="brand-mark">SH</span>
+              <div>
+                <p class="brand-name">Scam Harbor</p>
+                <p class="brand-tag">Moderation</p>
+              </div>
+            </a>
+          </div>
+          <div id="topbar-right"></div>
+        </nav>
+        <div class="check-hero">
+          <p class="eyebrow">Moderation queue</p>
+          <h1 class="check-hero-title">Review submitted reports</h1>
+          <p class="hero-text">Approve reports to publish them on the community feed, or dismiss reports that don't meet quality standards.</p>
+        </div>
+      </header>
+
+      <main id="main-content"></main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+    <script src="./admin.js"></script>
+  </body>
+</html>
