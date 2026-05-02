@@ -123,7 +123,7 @@ async function loadLiveFeed() {
   const { data, error } = await getDb()
     .from('reports')
     .select(`
-      id, title, platform, severity, submitted_at,
+      id, title, platform, severity, submitted_at, message_text,
       categories ( name ),
       signals    ( label ),
       attributes ( type, value )
@@ -141,9 +141,9 @@ async function loadLiveFeed() {
     category:   r.categories?.name ?? 'Other',
     severity:   r.severity ?? 'medium',
     confidence: 'Moderator confirmed',
-    summary:    '',
+    summary:    r.message_text ?? '',
     signals:    (r.signals ?? []).map(s => s.label),
-    iocs:       (r.attributes ?? []).filter(a => ['url','domain','email','ip','phone'].includes(a.type))
+    iocs:       (r.attributes ?? [])
   }));
 
   renderFilters();
@@ -863,15 +863,36 @@ function renderReports() {
   reportFeed.innerHTML = visibleReports
     .map((report) => {
       const iocs        = report.iocs ?? [];
-      const visibleIocs = iocs.slice(0, 3);
-      const extraCount  = iocs.length - visibleIocs.length;
       const iocTypeIcon = { url: '🔗', domain: '🌐', email: '✉', ip: '📡', phone: '📞', username: '👤' };
 
-      const iocHTML = visibleIocs.length ? `
+      const senderIocs    = iocs.filter(i => i.type === 'username');
+      const indicatorIocs = iocs.filter(i => i.type !== 'username');
+      const visibleInds   = indicatorIocs.slice(0, 3);
+      const extraCount    = indicatorIocs.length - visibleInds.length;
+
+      const senderHTML = senderIocs.length ? `
+        <div class="report-sender">
+          <p class="ioc-label">From</p>
+          <div class="ioc-list">
+            ${senderIocs.slice(0, 3).map(i => `
+              <span class="ioc-tag">
+                <span class="ioc-type">👤 username</span>
+                <code class="ioc-value">${escapeHtml(truncate(i.value, 40))}</code>
+              </span>`).join('')}
+          </div>
+        </div>` : '';
+
+      const messageHTML = report.summary ? `
+        <div class="report-message">
+          <p class="ioc-label">Message</p>
+          <p class="report-text report-message-body">${escapeHtml(truncate(report.summary, 220))}</p>
+        </div>` : '';
+
+      const iocHTML = visibleInds.length ? `
         <div class="report-iocs">
           <p class="ioc-label">Indicators</p>
           <div class="ioc-list">
-            ${visibleIocs.map(i => `
+            ${visibleInds.map(i => `
               <span class="ioc-tag">
                 <span class="ioc-type">${iocTypeIcon[i.type] ?? '⚑'} ${i.type}</span>
                 <code class="ioc-value">${escapeHtml(truncate(i.value, 40))}</code>
@@ -890,7 +911,8 @@ function renderReports() {
             <p class="report-meta">${report.category}</p>
             <h3 class="report-title">${report.title}</h3>
           </div>
-          ${report.summary ? `<p class="report-text">${report.summary}</p>` : ''}
+          ${senderHTML}
+          ${messageHTML}
           <div class="report-tags">
             ${report.signals.map((signal) => `<span class="badge">${signal}</span>`).join("")}
           </div>
