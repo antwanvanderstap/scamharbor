@@ -23,6 +23,7 @@ The stack is intentionally minimal: a static front end hosted on Netlify, backed
 │  ├─ check.html      — guided message-checker / submission form      │
 │  ├─ check.js        — client-side analysis, IOC extraction          │
 │  ├─ app.js          — feed loading, report display                  │
+│  ├─ iocs.html / iocs.js — public list of approved indicators        │
 │  └─ styles.css                                                      │
 └──────────────────────┬──────────────────────────────────────────────┘
                        │  Supabase JS SDK (browser)
@@ -56,8 +57,9 @@ The stack is intentionally minimal: a static front end hosted on Netlify, backed
 │  ┌─────────────────────────────────────────────────────────────┐   │
 │  │  Edge Functions  (Deno / TypeScript)                        │   │
 │  │  ├─ enrich-iocs       — URLhaus proxy for IOC lookups       │   │
-│  │  ├─ analyse-message   — Claude Haiku scam analysis          │   │
-│  │  └─ misp-feed         — MISP-compatible JSON threat feed    │   │
+│  │  ├─ analyse-message   — Claude Haiku 5.5 second opinion     │   │
+│  │  ├─ misp-feed         — MISP-compatible JSON threat feed    │   │
+│  │  └─ ioc-feed          — indicator feed (JSON / CSV / text)  │   │
 │  └─────────────────────────────────────────────────────────────┘   │
 └────────────┬─────────────────────────────┬──────────────────────────┘
              │                             │
@@ -110,7 +112,21 @@ Moderator logs in via magic link
   └─ Reports with share_misp = true become eligible for MISP export
 ```
 
-### 4 — MISP feed export
+### 4 — Indicator list and feed
+
+```
+iocs.html (browser)                       External tool (or curl)
+  └─ reads attributes via anon key          └─ GET /functions/v1/ioc-feed
+                                                 ?format=json|csv|txt
+                                                 &type=url,domain,ip,email,phone
+Both show only indicators whose report has
+  confidence = 'moderator_confirmed' AND share_community = true
+Values are validated, de-duplicated across reports, and returned with
+severity, scam type, report count and first/last reported dates.
+ioc-feed must be deployed with --no-verify-jwt to be publicly fetchable.
+```
+
+### 5 — MISP feed export
 
 ```
 External MISP instance (or curl)
@@ -161,5 +177,5 @@ External MISP instance (or curl)
 | 2 | Moderation UI not built | Submitted reports remain in pending state indefinitely | Build moderator dashboard (requires auth first) |
 | 3 | Community feed uses static seed data | Live submissions not shown on index.html | Replace hardcoded `reports[]` in app.js with a Supabase query |
 | 4 | `enrich-iocs` edge function not deployed | IOC enrichment silently fails | Run: `npx supabase functions deploy enrich-iocs --project-ref fahdvfrhwgyymmzhrmay` |
-| 5 | `analyse-message` edge function not deployed | AI analysis silently fails, regex-only result shown | Run: `npx supabase functions deploy analyse-message --project-ref fahdvfrhwgyymmzhrmay` — requires `ANTHROPIC_API_KEY` secret set in Supabase |
-| 6 | No rate limiting on submissions | Spam risk | Add Supabase Edge Function middleware or Netlify rate-limit rules |
+| 5 | `analyse-message` edge function not deployed | AI second opinion unavailable; rules-only result shown | Hardened and ready — follow AI_SETUP.md (secret, migration 007, deploy) |
+| 6 | No rate limiting on report submissions (AI checks are now rate-limited) | Spam risk | Add Supabase Edge Function middleware or Netlify rate-limit rules |

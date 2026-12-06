@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Scam Indicators | Scam Harbor</title>
+    <meta name="description" content="Links, domains, email addresses and phone numbers seen in community scam reports that a moderator has reviewed." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="hero hero--compact">
+        <nav class="topbar">
+          <div class="brand">
+            <a href="./index.html" class="brand-link">
+              <span class="brand-mark">SH</span>
+              <div>
+                <p class="brand-name">Scam Harbor</p>
+                <p class="brand-tag">Community scam awareness</p>
+              </div>
+            </a>
+          </div>
+          <a class="nav-link" href="./index.html">← Back</a>
+        </nav>
+
+        <div class="check-hero">
+          <p class="eyebrow">Indicator list</p>
+          <h1 class="check-hero-title">Links, addresses and numbers seen in reported scams</h1>
+          <p class="hero-text">Every entry comes from a community report that a moderator reviewed and approved. Search the list to check something you received, or download it for your own tools.</p>
+        </div>
+      </header>
+
+      <main>
+        <section class="section">
+          <div class="ioc-tools">
+            <div class="chip-row" id="ioc-type-filters" role="group" aria-label="Filter by indicator type"></div>
+            <label class="search">
+              <span class="sr-only">Search indicators</span>
+              <input id="ioc-search" type="search" placeholder="Search a link, domain, email or number" />
+            </label>
+          </div>
+
+          <div class="ioc-toolbar">
+            <p class="ioc-count" id="ioc-count" aria-live="polite">Loading indicators…</p>
+            <div class="ioc-export" id="ioc-export">
+              <span class="ioc-label">Download this view</span>
+              <button class="button button-secondary ioc-export-btn" type="button" data-format="csv" disabled>CSV</button>
+              <button class="button button-secondary ioc-export-btn" type="button" data-format="json" disabled>JSON</button>
+              <button class="button button-secondary ioc-export-btn" type="button" data-format="txt" disabled>Plain text</button>
+            </div>
+          </div>
+
+          <p class="ioc-status hidden" id="ioc-status"></p>
+
+          <div class="ioc-table-wrap hidden" id="ioc-table-wrap">
+            <table class="ioc-table">
+              <thead>
+                <tr>
+                  <th scope="col">Type</th>
+                  <th scope="col">Indicator</th>
+                  <th scope="col">Scam type</th>
+                  <th scope="col">Severity</th>
+                  <th scope="col" class="ioc-cell-num">Reports</th>
+                  <th scope="col">Last reported</th>
+                </tr>
+              </thead>
+              <tbody id="ioc-body"></tbody>
+            </table>
+          </div>
+
+          <p class="ioc-note">An entry means the indicator appeared in a reported scam message. It is not proof that the owner is a scammer: real companies get impersonated and phone numbers get spoofed. Never visit the links listed here.</p>
+
+          <div class="ioc-feed-block hidden" id="ioc-feed-block">
+            <p class="ioc-label">Feed for tools</p>
+            <p class="ioc-note">The full list is also available at these addresses, refreshed every few minutes. Add <code>&amp;type=url,domain,ip</code> to limit it to certain types.</p>
+            <ul class="ioc-feed-urls" id="ioc-feed-urls"></ul>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+    <script src="./iocs.js"></script>
+  </body>
+</html>

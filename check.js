@@ -223,9 +223,9 @@ async function enrichIOCs(iocs, resultEl) {
       <ul class="enrich-list">
         ${threats.map(t => `
           <li>
-            <code class="enrich-ioc">${('url' in t ? t.url : t.host)}</code>
-            <span class="badge high">${t.threat || 'threat'}</span>
-            ${t.reference ? `<a href="${t.reference}" target="_blank" rel="noopener" class="enrich-ref">URLhaus ↗</a>` : ''}
+            <code class="enrich-ioc">${escapeHtml('url' in t ? t.url : t.host)}</code>
+            <span class="badge high">${escapeHtml(t.threat || 'threat')}</span>
+            ${safeHttpUrl(t.reference) ? `<a href="${escapeHtml(safeHttpUrl(t.reference))}" target="_blank" rel="noopener" class="enrich-ref">URLhaus ↗</a>` : ''}
           </li>`).join('')}
       </ul>`;
   } catch {
@@ -470,12 +470,96 @@ dropZone.addEventListener('dragleave', (e) => { if (!dropZone.contains(e.related
 dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('drag-over'); loadFile(e.dataTransfer.files[0]); });
 removeFileBtn.addEventListener('click', (e) => { e.stopPropagation(); clearFile(); });
 
-// ── AI analysis via Claude (edge function) ────────────────────────────────────
+// ── HTML escaping ─────────────────────────────────────────────────────────────
+// Anything derived from the pasted message — including the AI's reply, which a
+// scammer can try to steer — must be escaped before it goes into innerHTML.
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeHttpUrl(value) {
+  try {
+    const u = new URL(value);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null;
+  } catch { return null; }
+}
+
+// ── AI escalation (analyse-message edge function) ─────────────────────────────
+// The browser rules answer first. Only messages they can't call "high" are sent
+// for an AI second opinion, after personal details are replaced with placeholders.
+
+const AI_MIN_CHARS = 15;
+
+function shouldAskAi(regexResult, text) {
+  return text.trim().length >= AI_MIN_CHARS && regexResult.risk !== 'high';
+}
+
+function redactForAi(text) {
+  return String(text)
+    .slice(0, 4000)
+    .replace(/(https?:\/\/[^\s?#]+)[?#][^\s]*/gi, '$1?[QUERY]')
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[EMAIL]')
+    .replace(/\b\d{3}-\d{2}-\d{4}\b/g, '[SSN]')
+    .replace(/\b\d(?:[ -]?\d){12,18}\b/g, '[CARD_NUMBER]')
+    .replace(/(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{3}\)|\b\d{3})[\s.-]?\d{3}[\s.-]?\d{4}\b/g, '[PHONE]')
+    .replace(/\b(code|otp|pin|passcode)(\s*(?:is|:)?\s*)\d{4,8}\b/gi, '$1$2[CODE]')
+    .replace(/(?<![$£€\d.,])\b\d{6,8}\b(?![.,]\d)/g, '[CODE]')
+    .replace(/\b([Hh]i|[Hh]ello|[Hh]ey|[Dd]ear)\s+((?:Mr|Mrs|Ms|Dr)\.?\s+)?[A-Z][a-z]+(\s+[A-Z][a-z]+)?/g, '$1 [NAME]');
+}
+
+// Indicators are sent separately (never to the AI) so the server can match them
+// against the curated known_observables list.
+function observablesFor(text, senderValue) {
+  const iocs = extractIOCs(text);
+  const phones = [...iocs.phones];
+  const emails = [...iocs.emails];
+  const domains = [...iocs.domains];
+  const sender = (senderValue || '').trim();
+  if (sender.includes('@') && /\.[a-z]{2,}$/i.test(sender)) {
+    emails.push(sender);
+    domains.push(sender.split('@').pop());
+  } else if (/\d{7,}/.test(sender.replace(/\D/g, ''))) {
+    phones.push(sender);
+  }
+  const uniq = (a) => [...new Set(a.map(v => v.toLowerCase()))].slice(0, 10);
+  return { phones: uniq(phones), emails: uniq(emails), domains: uniq(domains), urls: uniq(iocs.urls) };
+}
+
+async function cacheKeyFor(payload) {
+  const raw = JSON.stringify([payload.messageType, payload.platform, payload.text.toLowerCase().replace(/\s+/g, ' ')]);
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+  return 'sh-ai-' + Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
+}
+
 async function analyseWithClaude(text, messageType) {
-  const { data, error } = await getDb().functions.invoke('analyse-message', {
-    body: { text, messageType }
-  });
-  if (error) throw error;
+  const senderValue = document.getElementById('sender-value')?.value ?? '';
+  const payload = {
+    text: redactForAi(text),
+    messageType,
+    platform: document.getElementById('sender-platform')?.value || null,
+    observables: observablesFor(text, senderValue)
+  };
+
+  let key = null;
+  try {
+    key = await cacheKeyFor(payload);
+    const hit = sessionStorage.getItem(key);
+    if (hit) return JSON.parse(hit);
+  } catch { /* storage unavailable — continue without cache */ }
+
+  const { data, error } = await getDb().functions.invoke('analyse-message', { body: payload });
+  if (error) {
+    let code = 'ai_unavailable';
+    try { code = (await error.context?.json())?.error ?? code; } catch { /* keep default */ }
+    throw new Error(code);
+  }
+
+  try { if (key) sessionStorage.setItem(key, JSON.stringify(data)); } catch { /* ignore */ }
   return data;
 }
 
@@ -494,14 +578,17 @@ analyseBtn.addEventListener('click', async () => {
   clearBtn.classList.remove('hidden');
   checkResult.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
-  // For non-image messages, always call Claude to enrich the result
-  if (!imageOnly && text.trim()) {
+  // Ask the AI only when the local rules can't call it high risk on their own
+  if (!imageOnly && shouldAskAi(regexResult, text)) {
     showAiPending();
+    analyseBtn.disabled = true;
     try {
       const aiResult = await analyseWithClaude(text, selectedType?.id ?? null);
       updateResultWithAi(aiResult);
-    } catch {
-      showAiFailed();
+    } catch (err) {
+      showAiFailed(err?.message);
+    } finally {
+      analyseBtn.disabled = false;
     }
   }
 });
@@ -526,9 +613,15 @@ function showAiPending() {
   if (el) el.innerHTML = `<p class="ai-pending">Analysing with AI <span class="ai-dots">…</span></p>`;
 }
 
-function showAiFailed() {
+function showAiFailed(code) {
   const el = document.getElementById('ai-analysis');
-  if (el) el.innerHTML = `<p class="ai-unavailable">AI analysis unavailable — deploy the analyse-message edge function to enable this.</p>`;
+  if (!el) return;
+  const messages = {
+    rate_limited: 'Lots of checks from your connection right now. Please try again in a few minutes.',
+    daily_limit:  'Our deeper AI check is resting for today. The pattern check above still applies.'
+  };
+  const msg = messages[code] ?? "We couldn't run the deeper AI check this time, but the pattern check above still applies.";
+  el.innerHTML = `<p class="ai-unavailable">${escapeHtml(msg)}</p>`;
 }
 
 function updateResultWithAi(ai) {
@@ -538,17 +631,26 @@ function updateResultWithAi(ai) {
   const riskClass = { high: 'risk-high', medium: 'risk-medium', low: 'risk-low' }[ai.risk] ?? '';
   const confLabel = { high: 'High confidence', medium: 'Medium confidence', low: 'Low confidence' }[ai.confidence] ?? '';
   const signalHTML = ai.signals?.length
-    ? ai.signals.map(s => `<span class="badge">${s}</span>`).join('')
+    ? ai.signals.map(s => `<span class="badge">${escapeHtml(s)}</span>`).join('')
     : `<span class="badge">None detected</span>`;
+  const list = (items) => `<ul class="ai-list">${items.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ul>`;
 
   el.innerHTML = `
     <div class="ai-result">
       <p class="eyebrow">AI analysis <span class="ai-badge">Claude</span></p>
-      <p class="ai-risk ${riskClass}">${{ high: 'High risk', medium: 'Watch closely', low: 'Looks okay' }[ai.risk] ?? ai.risk}</p>
-      <p class="ai-reasoning">${ai.reasoning}</p>
+      <p class="ai-risk ${riskClass}">${escapeHtml({ high: 'High risk', medium: 'Watch closely', low: 'Looks okay' }[ai.risk] ?? ai.risk)}</p>
+      <p class="ai-reasoning">${escapeHtml(ai.reasoning)}</p>
       ${ai.signals?.length ? `<div class="report-tags" style="margin-top:0.5rem">${signalHTML}</div>` : ''}
-      <p class="ai-confidence">${confLabel}</p>
+      ${ai.red_flags?.length ? `<p class="result-row-label" style="margin-top:0.75rem">Warning signs</p>${list(ai.red_flags)}` : ''}
+      <p class="ai-confidence">${escapeHtml(confLabel)}</p>
+      <p class="ai-disclaimer">AI can be wrong. When money or your accounts are involved, always check with the company directly using a number or app you trust.</p>
     </div>`;
+
+  // Replace the generic advice with the AI's specific next steps
+  if (ai.next_steps?.length) {
+    const action = checkResult.querySelector('.result-action');
+    if (action) action.innerHTML = `<strong>What to do next</strong>${list(ai.next_steps)}`;
+  }
 
   // Upgrade the risk banner if Claude rates it higher than regex did
   const riskOrder = { low: 0, medium: 1, high: 2 };
@@ -567,6 +669,13 @@ function updateResultWithAi(ai) {
       banner.querySelector('.result-risk-label').textContent  = labels[ai.risk];
       banner.querySelector('.result-summary').textContent     = summaries[ai.risk];
       banner.querySelector('.eyebrow').textContent            = 'Risk assessment';
+    }
+    // The rules said "low", so the page offered a "still feels off?" prompt.
+    // After an AI upgrade that wording contradicts the result.
+    const override = checkResult.querySelector('.result-override');
+    if (override) {
+      override.querySelector('p').textContent = 'Help warn others by reporting this message.';
+      override.querySelector('#override-btn').textContent = 'Report it';
     }
   }
 }
