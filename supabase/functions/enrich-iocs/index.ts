@@ -37,16 +37,27 @@ Deno.serve(async (req: Request) => {
   );
 });
 
+// URLhaus requires a free Auth-Key (https://auth.abuse.ch). Store it as the
+// URLHAUS_AUTH_KEY secret; without it every lookup comes back 'unknown'.
+function urlhausHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/x-www-form-urlencoded' };
+  const key = Deno.env.get('URLHAUS_AUTH_KEY');
+  if (key) headers['Auth-Key'] = key;
+  return headers;
+}
+
 async function checkUrl(url: string): Promise<UrlhausResult> {
   try {
     const res = await fetch('https://urlhaus-api.abuse.ch/v1/url/', {
       method:  'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      headers: urlhausHeaders(),
       body:    `url=${encodeURIComponent(url)}`
     });
     const data = await res.json();
 
-    if (data.query_status === 'no_results' || data.query_status === 'invalid_url') {
+    // Only an explicit 'ok' is a match. Anything else (no results, invalid
+    // input, or an error such as a missing Auth-Key) must not read as a threat.
+    if (data.query_status !== 'ok') {
       return { url, status: 'unknown', threat: null, tags: [], reference: null };
     }
 
@@ -66,12 +77,14 @@ async function checkHost(host: string): Promise<HostResult> {
   try {
     const res = await fetch('https://urlhaus-api.abuse.ch/v1/host/', {
       method:  'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      headers: urlhausHeaders(),
       body:    `host=${encodeURIComponent(host)}`
     });
     const data = await res.json();
 
-    if (data.query_status === 'no_results' || data.query_status === 'invalid_host') {
+    // Only an explicit 'ok' is a match. Anything else (no results, invalid
+    // input, or an error such as a missing Auth-Key) must not read as a threat.
+    if (data.query_status !== 'ok') {
       return { host, status: 'unknown', threat: null, urlCount: 0, reference: null };
     }
 

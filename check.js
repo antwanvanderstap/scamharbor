@@ -234,55 +234,124 @@ async function enrichIOCs(iocs, resultEl) {
 }
 
 // ── .eml parser ───────────────────────────────────────────────────────────────
-function parseEml(content) {
-  const result = { from: '', subject: '', body: '' };
-  const sep = content.includes('\r\n\r\n') ? '\r\n\r\n' : '\n\n';
-  const splitIdx = content.indexOf(sep);
-  if (splitIdx === -1) { result.body = content; return result; }
+// Real emails are usually multipart, often nested, with bodies encoded as
+// base64 or quoted-printable. Everything below turns that into readable text.
 
-  const headers = content.slice(0, splitIdx);
-  let body = content.slice(splitIdx + sep.length);
+function decodeBytes(bytes, charset) {
+  try { return new TextDecoder(charset || 'utf-8').decode(bytes); }
+  catch { return new TextDecoder('utf-8').decode(bytes); }
+}
 
-  const fromMatch    = headers.match(/^From:\s*(.+)$/im);
-  const subjectMatch = headers.match(/^Subject:\s*(.+)$/im);
-  if (fromMatch)    result.from    = fromMatch[1].trim();
-  if (subjectMatch) result.subject = subjectMatch[1].trim();
+function decodeBase64(str, charset) {
+  try {
+    const bin = atob(str.replace(/[^A-Za-z0-9+/]/g, ''));
+    return decodeBytes(Uint8Array.from(bin, c => c.charCodeAt(0)), charset);
+  } catch { return ''; }
+}
 
-  const ctMatch   = headers.match(/^Content-Type:\s*([^\r\n;]+)/im);
-  const ct        = ctMatch ? ctMatch[1].trim().toLowerCase() : 'text/plain';
-  const boundaryM = headers.match(/boundary=["']?([^"'\r\n;]+)["']?/im);
+function decodeQuotedPrintable(str, charset) {
+  const s = str.replace(/=[ \t]*\n/g, '');
+  const bytes = [];
+  const encoder = new TextEncoder();
+  for (let i = 0; i < s.length; i++) {
+    const hex = s[i] === '=' ? s.slice(i + 1, i + 3) : '';
+    if (/^[0-9A-Fa-f]{2}$/.test(hex)) { bytes.push(parseInt(hex, 16)); i += 2; }
+    else if (s.charCodeAt(i) < 128) bytes.push(s.charCodeAt(i));
+    else bytes.push(...encoder.encode(s[i]));
+  }
+  return decodeBytes(Uint8Array.from(bytes), charset);
+}
 
-  if (ct.includes('multipart') && boundaryM) {
-    const boundary = boundaryM[1].trim();
-    const parts = body.split(new RegExp(`--${boundary.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
-    for (const part of parts) {
-      if (/content-type:\s*text\/plain/i.test(part)) {
-        const b = part.indexOf('\n\n');
-        if (b !== -1) { result.body = part.slice(b + 2).replace(/=\r?\n/g, '').trim(); break; }
-      }
-    }
-    if (!result.body) {
-      for (const part of parts) {
-        if (/content-type:\s*text\/html/i.test(part)) {
-          const b = part.indexOf('\n\n');
-          if (b !== -1) {
-            const d = document.createElement('div');
-            d.innerHTML = part.slice(b + 2);
-            result.body = d.textContent.replace(/\s+/g, ' ').trim();
-            break;
-          }
-        }
-      }
-    }
-  } else if (ct.includes('text/html')) {
-    const d = document.createElement('div');
-    d.innerHTML = body;
-    result.body = d.textContent.replace(/\s+/g, ' ').trim();
+// Header values like =?UTF-8?B?...?= (RFC 2047)
+function decodeHeaderValue(value) {
+  return value
+    .replace(/(\?=)\s+(=\?)/g, '$1$2')
+    .replace(/=\?([^?]+)\?([bBqQ])\?([^?]*)\?=/g, (_, charset, kind, text) =>
+      kind.toLowerCase() === 'b'
+        ? decodeBase64(text, charset)
+        : decodeQuotedPrintable(text.replace(/_/g, ' '), charset));
+}
+
+// DOMParser builds an inert document: unlike innerHTML on a live element it
+// never runs scripts or event handlers and never loads images from the email.
+function htmlToText(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('script, style, head, noscript, template').forEach(el => el.remove());
+  // Keep link targets: the visible text of a scam link rarely shows where it goes
+  doc.querySelectorAll('a[href]').forEach(a => {
+    const href = a.getAttribute('href').trim();
+    if (/^https?:\/\//i.test(href) && !a.textContent.includes(href)) a.append(` (${href}) `);
+  });
+  doc.querySelectorAll('br, p, div, tr, li, h1, h2, h3, h4').forEach(el => el.append('\n'));
+  return (doc.body?.textContent ?? '')
+    .replace(/[ \t ​‌‍﻿]+/g, ' ')
+    .replace(/ ?\n ?/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function splitEntity(raw) {
+  let head = '', body = raw;
+  if (raw.startsWith('\n')) {
+    body = raw.slice(1);
   } else {
-    result.body = body.trim();
+    const idx = raw.indexOf('\n\n');
+    if (idx !== -1) { head = raw.slice(0, idx); body = raw.slice(idx + 2); }
+    else if (/^[A-Za-z-]+:/.test(raw)) { head = raw; body = ''; }
+  }
+  head = head.replace(/\n[ \t]+/g, ' ');
+  const header = (name) => head.match(new RegExp(`^${name}:[ \\t]*(.*)$`, 'im'))?.[1].trim() ?? '';
+  return { header, body };
+}
+
+function collectEmailText(raw, out, depth) {
+  const { header, body } = splitEntity(raw);
+  const contentType = header('Content-Type') || 'text/plain';
+  const type = contentType.split(';')[0].trim().toLowerCase();
+  const param = (name) => {
+    const m = contentType.match(new RegExp(`${name}\\s*=\\s*(?:"([^"]*)"|([^;\\s]+))`, 'i'));
+    return m ? (m[1] ?? m[2]) : '';
+  };
+
+  if (type.startsWith('multipart/')) {
+    const boundary = param('boundary');
+    if (!boundary || depth > 5) return;
+    for (const part of ('\n' + body).split('\n--' + boundary).slice(1)) {
+      if (part.startsWith('--')) break;               // closing boundary
+      const lineEnd = part.indexOf('\n');
+      if (lineEnd !== -1) collectEmailText(part.slice(lineEnd + 1), out, depth + 1);
+    }
+    return;
   }
 
-  return result;
+  if (type !== 'text/plain' && type !== 'text/html') return;
+  if (/^attachment/i.test(header('Content-Disposition'))) return;
+
+  const encoding = header('Content-Transfer-Encoding').toLowerCase();
+  const charset = param('charset');
+  let text = encoding === 'base64' ? decodeBase64(body, charset)
+           : encoding === 'quoted-printable' ? decodeQuotedPrintable(body, charset)
+           : body;
+  if (type === 'text/html') text = htmlToText(text);
+  text = text.trim();
+  if (text) out[type === 'text/html' ? 'html' : 'plain'].push(text);
+}
+
+function parseEml(content) {
+  const raw = content.replace(/\r\n?/g, '\n');
+  const { header } = splitEntity(raw);
+  const out = { plain: [], html: [] };
+  collectEmailText(raw, out, 0);
+
+  // Many emails carry a near-empty plain part ("view this in a browser") next
+  // to the real HTML body, so only prefer plain text when it has substance.
+  const plain = out.plain.join('\n\n');
+  const html  = out.html.join('\n\n');
+  return {
+    from:    decodeHeaderValue(header('From')),
+    subject: decodeHeaderValue(header('Subject')),
+    body:    plain.length >= 40 || plain.length >= html.length ? plain : html
+  };
 }
 
 // ── State ─────────────────────────────────────────────────────────────────────
@@ -402,8 +471,9 @@ function loadFile(file) {
   parsedEmlData = null;
 
   const isImage = file.type.startsWith('image/');
-  const isEml   = file.name.endsWith('.eml');
-  const isHtml  = file.name.endsWith('.html') || file.name.endsWith('.htm');
+  const fileName = file.name.toLowerCase();
+  const isEml   = fileName.endsWith('.eml');
+  const isHtml  = fileName.endsWith('.html') || fileName.endsWith('.htm');
 
   dropPrompt.classList.add('hidden');
   filePreviewWrap.classList.remove('hidden');
@@ -425,23 +495,29 @@ function loadFile(file) {
     const reader = new FileReader();
     reader.onload = (e) => {
       const content = e.target.result;
+      let text = '';
+      let source = 'File';
       if (isEml) {
         parsedEmlData = parseEml(content);
-        if (parsedEmlData.body && !messageInput.value.trim()) {
-          messageInput.value = [
-            parsedEmlData.subject ? `Subject: ${parsedEmlData.subject}` : '',
-            parsedEmlData.body
-          ].filter(Boolean).join('\n\n');
-        }
-        filePrivacyNote.textContent = `Email parsed — from: ${parsedEmlData.from || 'unknown'}. The text has been placed in the field below for analysis.`;
+        source = `Email from ${parsedEmlData.from || 'an unknown sender'}`;
+        text = [
+          parsedEmlData.subject ? `Subject: ${parsedEmlData.subject}` : '',
+          parsedEmlData.body
+        ].filter(Boolean).join('\n\n');
+        if (!parsedEmlData.body) text = '';
       } else if (isHtml) {
-        const d = document.createElement('div');
-        d.innerHTML = content;
-        const text = d.textContent.replace(/\s+/g, ' ').trim();
-        if (text && !messageInput.value.trim()) messageInput.value = text;
-        filePrivacyNote.textContent = 'HTML email parsed — text placed in the field below for analysis.';
+        source = 'HTML email';
+        text = htmlToText(content);
       }
-      filePrivacyNote.classList.remove('privacy-note--warn');
+
+      if (!text) {
+        filePrivacyNote.textContent = "We couldn't read any text from this file. Please copy the words of the message and paste them into the box below.";
+        filePrivacyNote.classList.add('privacy-note--warn');
+      } else {
+        if (!messageInput.value.trim()) messageInput.value = text;
+        filePrivacyNote.textContent = `${source} read. The text is in the box below, ready to analyse.`;
+        filePrivacyNote.classList.remove('privacy-note--warn');
+      }
     };
     reader.readAsText(file);
   }
@@ -569,7 +645,13 @@ analyseBtn.addEventListener('click', async () => {
   const hasFile   = !!uploadedFile;
   const imageOnly = hasFile && !text.trim() && uploadedFile?.type.startsWith('image/');
 
-  const regexResult = imageOnly
+  // Nothing to check must never read as "Looks okay"
+  if (!text.trim() && !hasFile) {
+    messageInput.focus();
+    return;
+  }
+
+  const regexResult = !text.trim()
     ? { risk: 'inconclusive', signals: [], category: null, score: 0 }
     : analyseMessage(text);
 
@@ -688,7 +770,7 @@ function renderResult(risk, signals, category, text, imageOnly, _unused) {
     high:         'This message contains several warning signs common in scams. Do not act on it, click any links, or share personal information.',
     medium:       'This message shows patterns that scammers commonly use. Pause and verify independently before responding.',
     low:          'No clear scam signals were detected, but always stay cautious with unexpected messages.',
-    inconclusive: 'A file was uploaded but no message text was provided. Paste the words from the conversation into the text box to get a full assessment.'
+    inconclusive: 'A file was uploaded but there is no message text to check. Paste the words of the message into the text box to get an assessment.'
   };
 
   const signalHTML = signals.length
