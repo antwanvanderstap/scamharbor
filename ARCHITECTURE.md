@@ -153,6 +153,7 @@ External MISP instance (or curl)
 | API key | Supabase anon key is public by design — safe because RLS enforces all access rules |
 | Consent | `share_community` and `share_misp` boolean flags stored per report; MISP feed only includes opt-in rows |
 | Screenshot privacy | Client-side warning displayed; file stays in browser until explicit submission |
+| PDF / screenshot reading | Text is extracted in the browser (pdf.js for PDFs, Tesseract.js OCR for screenshots and scanned pages). The file is not sent anywhere to be read; PDFs are never uploaded, only their text if a report is submitted |
 
 ---
 
@@ -165,6 +166,7 @@ External MISP instance (or curl)
 | Supabase | DB, Auth, Storage, Edge Functions | Free tier | Project ref: `fahdvfrhwgyymmzhrmay` |
 | URLhaus (abuse.ch) | IOC enrichment — URL/host threat lookup | Free, no key | Rate-limited; capped at 10 items per call |
 | jsDelivr CDN | Supabase JS UMD bundle | Free | `@supabase/supabase-js@2/dist/umd/supabase.js` |
+| jsDelivr CDN | pdf.js and Tesseract.js, loaded by `check.js` only when a PDF or screenshot is dropped | Free | Pinned: `pdfjs-dist@6.5.438`, `tesseract.js@7.0.0` (its OCR engine and English language data also come from jsDelivr) |
 | SMTP provider | Magic-link auth emails | ⚠ Not configured | Requires Resend.com or IONOS SMTP in Supabase Auth settings |
 
 ---

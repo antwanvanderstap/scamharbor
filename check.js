@@ -19,8 +19,8 @@ const MESSAGE_TYPES = [
     senderLabel: 'Phone number the message came from',
     senderPlaceholder: '+1 555 000 1234',
     senderType: 'tel',
-    acceptFiles: 'image/*',
-    fileHint: 'Screenshot (JPG, PNG, WEBP)',
+    acceptFiles: 'image/*,application/pdf,.pdf',
+    fileHint: 'Screenshot (JPG, PNG, WEBP) or PDF',
     uploadGuide: null
   },
   {
@@ -30,8 +30,8 @@ const MESSAGE_TYPES = [
     senderLabel: 'Email address it came from',
     senderPlaceholder: 'sender@example.com',
     senderType: 'email',
-    acceptFiles: 'image/*,.eml,.html,.htm',
-    fileHint: 'Screenshot, or export the email as .eml / .html',
+    acceptFiles: 'image/*,application/pdf,.pdf,.eml,.html,.htm',
+    fileHint: 'Screenshot, PDF, or export the email as .eml / .html',
     uploadGuide: {
       title: 'How to export your email as a file',
       steps: [
@@ -49,8 +49,8 @@ const MESSAGE_TYPES = [
     senderLabel: 'Username or handle',
     senderPlaceholder: '@username',
     senderType: 'text',
-    acceptFiles: 'image/*',
-    fileHint: 'Screenshot (JPG, PNG, WEBP)',
+    acceptFiles: 'image/*,application/pdf,.pdf',
+    fileHint: 'Screenshot (JPG, PNG, WEBP) or PDF',
     uploadGuide: null,
     platformSelect: ['Instagram', 'Facebook', 'TikTok', 'X (Twitter)', 'LinkedIn', 'Snapchat', 'YouTube', 'Reddit', 'Other']
   },
@@ -61,8 +61,8 @@ const MESSAGE_TYPES = [
     senderLabel: 'Phone number or username',
     senderPlaceholder: '+1 555 000 1234 or @username',
     senderType: 'text',
-    acceptFiles: 'image/*',
-    fileHint: 'Screenshot (JPG, PNG, WEBP)',
+    acceptFiles: 'image/*,application/pdf,.pdf',
+    fileHint: 'Screenshot (JPG, PNG, WEBP) or PDF',
     uploadGuide: null,
     platformSelect: ['WhatsApp', 'Telegram', 'Signal', 'iMessage', 'Other']
   },
@@ -73,8 +73,8 @@ const MESSAGE_TYPES = [
     senderLabel: 'Profile name',
     senderPlaceholder: 'Elena, Tony, etc.',
     senderType: 'text',
-    acceptFiles: 'image/*',
-    fileHint: 'Screenshot (JPG, PNG, WEBP)',
+    acceptFiles: 'image/*,application/pdf,.pdf',
+    fileHint: 'Screenshot (JPG, PNG, WEBP) or PDF',
     uploadGuide: null,
     platformSelect: ['Tinder', 'Bumble', 'Hinge', 'Grindr', 'OkCupid', 'Plenty of Fish', 'Other']
   },
@@ -85,8 +85,8 @@ const MESSAGE_TYPES = [
     senderLabel: 'Where did this come from?',
     senderPlaceholder: 'e.g. phone call, voicemail, post, flyer…',
     senderType: 'text',
-    acceptFiles: 'image/*',
-    fileHint: 'Screenshot or photo (JPG, PNG, WEBP)',
+    acceptFiles: 'image/*,application/pdf,.pdf',
+    fileHint: 'Screenshot, photo (JPG, PNG, WEBP) or PDF',
     uploadGuide: null
   }
 ];
@@ -183,12 +183,53 @@ function analyseMessage(text) {
 }
 
 // ── IOC extraction ─────────────────────────────────────────────────────────────
+// A bare run of digits can be a phone number, but also a tracking number, an
+// order reference or a code. The words just before it decide: after "call",
+// "text", "WhatsApp" and the like any plausible length counts; with no such
+// word only 10 or 11 digits do, and never straight after "tracking", "order",
+// "code" and similar. Whichever kind of word sits closest to the number wins.
+const PHONE_CUE     = /\b(?:call|text|txt|sms|phone|tel|telephone|mobile|cell|whats\s?app|telegram|signal|viber|dial|ring|contact|reach|msg|message)\b/gi;
+const NOT_PHONE_CUE = /\b(?:track\w*|order|parcel|package|shipment|invoice|ref|reference|account|acct|case|ticket|confirmation|transaction|code|pin|otp|id|member|membership|policy|customer)\b/gi;
+
+function bareDigitPhones(text) {
+  // Digits inside links and email addresses are not phone numbers
+  const prose = text
+    .replace(/https?:\/\/[^\s<>"{}|\\^`[\]]+/gi, ' ')
+    .replace(/(?<![\w@/.-])www\.(?:[a-z0-9-]+\.)+[a-z]{2,}\S*/gi, ' ')
+    .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, ' ');
+  const lastCue = (rx, str) => [...str.matchAll(rx)].pop()?.index ?? -1;
+  const found = [];
+  for (const m of prose.matchAll(/(?<![\w.,\/#$£€+=-])\d{7,15}(?!\w|[.,:\/-]\d)/g)) {
+    const before = prose.slice(Math.max(0, m.index - 40), m.index);
+    const phoneCue = lastCue(PHONE_CUE, before);
+    const otherCue = lastCue(NOT_PHONE_CUE, before);
+    const usualLength = m[0].length === 10 || m[0].length === 11;
+    if (phoneCue > otherCue || (usualLength && otherCue === -1)) found.push(m[0]);
+  }
+  return found;
+}
+
 function extractIOCs(text) {
   const urls    = [...new Set([...text.matchAll(/https?:\/\/[^\s<>"{}|\\^`[\]]+/gi)].map(m => m[0].replace(/[.,;:!?)]+$/, '')))];
   const emails  = [...new Set([...text.matchAll(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g)].map(m => m[0]))];
   const ips     = [...new Set([...text.matchAll(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g)].map(m => m[0]))];
-  const phones  = [...new Set([...text.matchAll(/(?:\+\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}/g)].map(m => m[0]))];
-  const domains = [...new Set(urls.map(u => { try { return new URL(u).hostname; } catch { return null; } }).filter(Boolean))];
+  // North American layout, any international number written with a leading +,
+  // and numbers typed as one unbroken run of digits ("text 3392412295")
+  const phoneHits = [
+    ...text.matchAll(/(?:\+\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}/g),
+    ...text.matchAll(/\+\d[\d\s().-]{6,18}\d/g)
+  ].map(m => m[0].trim()).concat(bareDigitPhones(text)).sort((a, b) => b.length - a.length);
+  const phones = [];
+  for (const hit of phoneHits) {
+    const d = hit.replace(/\D/g, '');
+    if (d.length >= 7 && d.length <= 15 && !phones.some(p => p.replace(/\D/g, '').includes(d))) phones.push(hit);
+  }
+  // Hosts from full links, plus addresses written without http:// (www.example.com)
+  const bareHosts = [...text.matchAll(/(?<![\w@/.-])www\.(?:[a-z0-9-]+\.)+[a-z]{2,}/gi)].map(m => m[0].toLowerCase());
+  const domains = [...new Set([
+    ...urls.map(u => { try { return new URL(u).hostname; } catch { return null; } }).filter(Boolean),
+    ...bareHosts
+  ])];
   return { urls, emails, ips, phones, domains };
 }
 
@@ -301,7 +342,8 @@ function splitEntity(raw) {
   }
   head = head.replace(/\n[ \t]+/g, ' ');
   const header = (name) => head.match(new RegExp(`^${name}:[ \\t]*(.*)$`, 'im'))?.[1].trim() ?? '';
-  return { header, body };
+  const headerAll = (name) => [...head.matchAll(new RegExp(`^${name}:[ \\t]*(.*)$`, 'gim'))].map(m => m[1]).join(', ');
+  return { header, headerAll, body };
 }
 
 function collectEmailText(raw, out, depth) {
@@ -337,9 +379,22 @@ function collectEmailText(raw, out, depth) {
   if (text) out[type === 'text/html' ? 'html' : 'plain'].push(text);
 }
 
+const RECIPIENT_HEADERS = ['To', 'Cc', 'Bcc', 'Delivered-To', 'X-Original-To', 'X-Delivered-To', 'Envelope-To', 'X-Envelope-To', 'X-Apparently-To', 'X-Forwarded-To'];
+
+function addressesIn(value) {
+  return (String(value ?? '').match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) ?? []).map(a => a.toLowerCase());
+}
+
 function parseEml(content) {
   const raw = content.replace(/\r\n?/g, '\n');
-  const { header } = splitEntity(raw);
+  const { header, headerAll } = splitEntity(raw);
+  const from = decodeHeaderValue(header('From'));
+  const fromAddress = addressesIn(from)[0] ?? '';
+  const replyTo = addressesIn(header('Reply-To'))[0] ?? '';
+  // Whoever received the email is the person reporting it. Their address must
+  // never be stored or published as if it were an indicator.
+  const recipients = [...new Set(RECIPIENT_HEADERS.flatMap(h => addressesIn(headerAll(h))))]
+    .filter(a => a !== fromAddress && a !== replyTo);
   const out = { plain: [], html: [] };
   collectEmailText(raw, out, 0);
 
@@ -348,16 +403,264 @@ function parseEml(content) {
   const plain = out.plain.join('\n\n');
   const html  = out.html.join('\n\n');
   return {
-    from:    decodeHeaderValue(header('From')),
+    from,
+    fromAddress,
+    replyTo: replyTo && replyTo !== fromAddress ? replyTo : '',
+    recipients,
     subject: decodeHeaderValue(header('Subject')),
     body:    plain.length >= 40 || plain.length >= html.length ? plain : html
   };
+}
+
+// ── Reading text out of PDFs and screenshots ──────────────────────────────────
+// All of this runs in the visitor's browser. The two libraries are fetched from
+// jsDelivr the first time a file needs them; the file itself is never sent
+// anywhere. Versions are pinned so a new release can't change behaviour unseen.
+const PDFJS_BASE    = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438';
+const TESSERACT_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js';
+const MAX_READ_BYTES = 25 * 1024 * 1024;
+const MAX_PDF_PAGES  = 20;   // pages read from a PDF
+const MAX_OCR_PAGES  = 5;    // scanned pages put through text recognition
+const SCAN_TEXT_MIN  = 20;   // fewer characters than this and a page may be a scan
+
+let _pdfjs = null;
+function loadPdfJs() {
+  if (!_pdfjs) {
+    _pdfjs = import(`${PDFJS_BASE}/legacy/build/pdf.min.mjs`).then(lib => {
+      lib.GlobalWorkerOptions.workerSrc = `${PDFJS_BASE}/legacy/build/pdf.worker.min.mjs`;
+      return lib;
+    });
+    _pdfjs.catch(() => { _pdfjs = null; });   // offline now? let a later file retry
+  }
+  return _pdfjs;
+}
+
+let _tesseract = null;
+function loadTesseract() {
+  if (!_tesseract) {
+    _tesseract = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = TESSERACT_SRC;
+      script.onload  = () => window.Tesseract ? resolve(window.Tesseract) : reject(new Error('ocr_unavailable'));
+      script.onerror = () => { script.remove(); reject(new Error('ocr_unavailable')); };
+      document.head.append(script);
+    });
+    _tesseract.catch(() => { _tesseract = null; });
+  }
+  return _tesseract;
+}
+
+// Runs `job` with a recognise(image) function, then shuts the OCR worker down.
+async function withOcr(onStatus, job) {
+  onStatus('Getting the text reader ready (a one-time download)…');
+  const Tesseract = await loadTesseract();
+  const worker = await Tesseract.createWorker('eng');
+  try {
+    return await job(async (image) => {
+      const { data } = await worker.recognize(image, {}, { blocks: true });
+      const lines = (data.blocks ?? [])
+        .flatMap(block => block.paragraphs ?? [])
+        .flatMap(para => para.lines ?? [])
+        .map(line => ({
+          text: line.text,
+          top:  line.bbox.y0,
+          h:    line.rowAttributes?.rowHeight || (line.bbox.y1 - line.bbox.y0)
+        }));
+      return lines.length ? linesToText(lines, 0.25) : (data.text ?? '');
+    });
+  } finally {
+    worker.terminate();
+  }
+}
+
+// Lines come in with a position and a text size. Put a blank line wherever the
+// gap or the size says a new block starts (a new chat bubble, a heading, the
+// app's own footer); lines that simply wrapped stay together.
+function linesToText(lines, sizeTolerance) {
+  let out = '';
+  let prev = null;
+  for (const line of lines) {
+    const text = line.text.replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    if (prev) {
+      const gap = line.top - prev.top;
+      const tallest = Math.max(prev.h, line.h);
+      const sameBlock = gap > 0 && gap < 1.6 * tallest && Math.abs(prev.h - line.h) < sizeTolerance * tallest;
+      out += sameBlock ? '\n' : '\n\n';
+    }
+    out += text;
+    prev = line;
+  }
+  return out;
+}
+
+// pdf.js hands back loose text fragments with positions; rebuild the lines.
+// PDF coordinates run upwards, so `top` is the negated baseline.
+function pdfItemsToText(items) {
+  const lines = [];
+  let cur = null;
+  const flush = () => { if (cur) { lines.push(cur); cur = null; } };
+  for (const item of items) {
+    if (item.str) {
+      const top = -item.transform[5];
+      if (cur && cur.h && item.height && Math.abs(top - cur.top) > 0.8 * cur.h) flush();
+      if (!cur) cur = { text: '', top, h: 0 };
+      cur.text += item.str;
+      if (item.height > cur.h) { cur.h = item.height; cur.top = top; }
+    }
+    if (item.hasEOL) flush();
+  }
+  flush();
+  return linesToText(lines, 0.12);
+}
+
+// A page with next to no text but a sizeable picture on it is a scan.
+async function pdfPageIsScan(page, OPS) {
+  const ops = await page.getOperatorList();
+  return ops.fnArray.some((fn, i) => {
+    if (fn === OPS.paintInlineImageXObject) return true;
+    if (fn !== OPS.paintImageXObject) return false;
+    const [, w, h] = ops.argsArray[i] ?? [];
+    return !(w * h < 40000);   // unknown size counts as a scan
+  });
+}
+
+async function renderPdfPage(page) {
+  const base = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: Math.min(3, 2000 / Math.max(base.width, 1)) });
+  const canvas = document.createElement('canvas');
+  canvas.width  = Math.ceil(viewport.width);
+  canvas.height = Math.ceil(viewport.height);
+  await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport }).promise;
+  return canvas;
+}
+
+async function readPdf(file, onStatus) {
+  onStatus('Opening the PDF…');
+  const pdfjs = await loadPdfJs();
+  const task = pdfjs.getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    isEvalSupported: false,
+    cMapUrl: `${PDFJS_BASE}/cmaps/`,
+    standardFontDataUrl: `${PDFJS_BASE}/standard_fonts/`,
+    wasmUrl: `${PDFJS_BASE}/wasm/`,
+    iccUrl: `${PDFJS_BASE}/iccs/`
+  });
+  try {
+    const doc = await task.promise;
+    const readPages = Math.min(doc.numPages, MAX_PDF_PAGES);
+    const pages = [];
+    const scans = [];
+    for (let n = 1; n <= readPages; n++) {
+      if (readPages > 1) onStatus(`Reading page ${n} of ${readPages}…`);
+      const page = await doc.getPage(n);
+      const text = pdfItemsToText((await page.getTextContent()).items);
+      pages.push(text);
+      if (text.replace(/\s/g, '').length < SCAN_TEXT_MIN && scans.length < MAX_OCR_PAGES && await pdfPageIsScan(page, pdfjs.OPS)) scans.push(n);
+    }
+
+    let ocrFailed = false;
+    if (scans.length) {
+      try {
+        await withOcr(onStatus, async (recognise) => {
+          for (const [i, n] of scans.entries()) {
+            onStatus(scans.length > 1 ? `Reading the text in scanned page ${i + 1} of ${scans.length}…` : 'Reading the text in the scanned page…');
+            const canvas = await renderPdfPage(await doc.getPage(n));
+            pages[n - 1] = await recognise(canvas);
+            canvas.width = canvas.height = 0;   // free the bitmap
+          }
+        });
+      } catch (err) {
+        console.error('OCR error:', err);
+        ocrFailed = true;
+      }
+    }
+
+    return {
+      raw: pages.filter(p => p.trim()).join('\n\n'),
+      totalPages: doc.numPages,
+      readPages,
+      ocrPages: ocrFailed ? 0 : scans.length,
+      ocrFailed
+    };
+  } finally {
+    task.destroy();
+  }
+}
+
+async function readImage(file, onStatus) {
+  const raw = await withOcr(onStatus, (recognise) => {
+    onStatus('Reading the text in the screenshot…');
+    return recognise(file);
+  });
+  return { raw, ocrPages: 1 };
+}
+
+// Lines the messaging app prints around a conversation. They are not part of
+// what the sender wrote, and "it may be spam" would colour the analysis.
+const MESSAGE_APP_CHROME = [
+  /^(iMessage|Text Message)(\s*[•·]\s*(SMS|RCS))?(\s+\S{0,2}\s*Encrypted)?$/i,
+  /^\S{0,2}\s*Encrypted$/i,
+  /^(Today|Yesterday)\s+(at\s+)?\d{1,2}[:.]\d{2}(\s*[ap]\.?m\.?)?$/i,
+  /^If you did not expect this message from an unknown sender, it may be spam\.?$/i,
+  /^((Delete and Report Junk|Report Junk|Mark as Known|Delete)\s*)+$/i,
+  /^Delivered$/i
+];
+
+// A PDF of a printed email shows who it was sent to near the top. That is the
+// reporter, so those addresses get the same treatment as an .eml recipient.
+function recipientsInPrintedHeader(raw) {
+  const head = raw.split('\n').filter(l => l.trim()).slice(0, 15);
+  const sender = addressesIn(head.find(l => /^\s*From\s*:/i.test(l)))[0];
+  return [...new Set(head.filter(l => /^\s*(To|Cc|Bcc|Delivered-To)\s*:/i.test(l)).flatMap(addressesIn))]
+    .filter(a => a !== sender);
+}
+
+// Text from a PDF or screenshot arrives hard-wrapped at the width of the page.
+// Join each block back into one line so the pattern rules can match phrases
+// that were split across two lines, and drop the app's own labels.
+function tidyExtractedText(raw) {
+  return raw.replace(/\r\n?/g, '\n')
+    .split(/\n[ \t]*\n/)
+    .map(block => block.split('\n').map(l => l.trim()).filter(Boolean).reduce((joined, line) => {
+      // A link cut off at the edge of the page carries on at the start of the next line
+      const midLink = /(?:https?:\/\/|www\.)\S*[?&=%_-]$/i.test(joined);
+      return joined ? joined + (midLink ? '' : ' ') + line : line;
+    }, '').replace(/[ \t]+/g, ' '))
+    .filter(block => block && !MESSAGE_APP_CHROME.some(rx => rx.test(block)))
+    .join('\n\n');
+}
+
+// Messages on a Mac names a saved conversation after the other person, so the
+// file name is often the sender's address or number.
+function senderFromFileName(fileName, type) {
+  const base = fileName.replace(/\.pdf$/i, '').trim();
+  if (/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(base)) return base;
+  const digits = base.replace(/\D/g, '').length;
+  const phoneLike = /^\+?[\d\s().-]+$/.test(base) && (base.startsWith('+') ? digits >= 8 && digits <= 15 : digits === 10 || digits === 11);
+  return phoneLike && ['sms', 'chat'].includes(type?.id) ? base : '';
 }
 
 // ── State ─────────────────────────────────────────────────────────────────────
 let selectedType  = null;
 let uploadedFile  = null;
 let parsedEmlData = null;
+let ownAddresses  = [];   // the reporter's own email addresses, read from an uploaded email
+let fileLoadId    = 0;    // bumped on every load/clear so a slow read can't land on the wrong file
+let readingFile   = false;
+let aiRunning     = false;
+let autoFilledText = '';  // what a file put in the message box, so the next file may replace it
+
+// Replaces the reporter's own address wherever it appears, including inside links
+function hideOwnAddresses(text) {
+  let out = String(text ?? '');
+  for (const addr of ownAddresses) {
+    for (const form of [addr, encodeURIComponent(addr)]) {
+      out = out.replace(new RegExp(form.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '[recipient email]');
+    }
+  }
+  return out;
+}
 
 // ── DOM refs ──────────────────────────────────────────────────────────────────
 const stepSender      = document.getElementById('step-sender');
@@ -378,6 +681,11 @@ const messageInput    = document.getElementById('message-input');
 const analyseBtn      = document.getElementById('analyse-btn');
 const clearBtn        = document.getElementById('clear-btn');
 const checkResult     = document.getElementById('check-result');
+const checkForm       = document.getElementById('check-form');
+const resultView      = document.getElementById('result-view');
+const resultHeading   = document.getElementById('result-heading');
+const editBtn         = document.getElementById('edit-btn');
+const newCheckBtn     = document.getElementById('new-check-btn');
 
 // ── Step 1: Render type cards ─────────────────────────────────────────────────
 const typeGrid = document.getElementById('type-grid');
@@ -465,13 +773,40 @@ function renderContentStep(type) {
 }
 
 // ── File handling ─────────────────────────────────────────────────────────────
+function syncAnalyseBtn() {
+  analyseBtn.disabled = readingFile || aiRunning;
+  analyseBtn.textContent = readingFile ? 'Reading file…' : 'Analyse message';
+}
+
+function setFileNote(message, warn = false) {
+  filePrivacyNote.textContent = message;
+  filePrivacyNote.classList.toggle('privacy-note--warn', warn);
+}
+
+// Puts text read from a file into the message box, unless the visitor has
+// typed something of their own there.
+function fillMessage(text) {
+  if (messageInput.value.trim() && messageInput.value !== autoFilledText) return false;
+  messageInput.value = text;
+  autoFilledText = text;
+  return true;
+}
+
+const IMAGE_TIP = 'If the screenshot shows phone numbers, names or email addresses of your own, consider cropping those out before submitting.';
+const NO_TEXT_NOTE = "We couldn't read any text from this file. Please copy the words of the message and paste them into the box below.";
+
 function loadFile(file) {
   if (!file) return;
+  const loadId = ++fileLoadId;
+  readingFile   = false;   // a read still running for an earlier file no longer counts
+  syncAnalyseBtn();
   uploadedFile  = file;
   parsedEmlData = null;
+  ownAddresses  = [];
 
   const isImage = file.type.startsWith('image/');
   const fileName = file.name.toLowerCase();
+  const isPdf   = file.type === 'application/pdf' || fileName.endsWith('.pdf');
   const isEml   = fileName.endsWith('.eml');
   const isHtml  = fileName.endsWith('.html') || fileName.endsWith('.htm');
 
@@ -485,47 +820,134 @@ function loadFile(file) {
     filePreviewImg.onload = () => URL.revokeObjectURL(url);
     filePreviewImg.classList.remove('hidden');
     filePreviewName.classList.add('hidden');
-    filePrivacyNote.textContent = 'Tip: if the screenshot contains phone numbers, names, or email addresses, consider cropping those out before submitting.';
-    filePrivacyNote.classList.remove('privacy-note--warn');
   } else {
     filePreviewImg.classList.add('hidden');
     filePreviewName.classList.remove('hidden');
     filePreviewName.textContent = `📄 ${file.name}`;
+  }
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const content = e.target.result;
-      let text = '';
-      let source = 'File';
-      if (isEml) {
-        parsedEmlData = parseEml(content);
-        source = `Email from ${parsedEmlData.from || 'an unknown sender'}`;
-        text = [
-          parsedEmlData.subject ? `Subject: ${parsedEmlData.subject}` : '',
-          parsedEmlData.body
-        ].filter(Boolean).join('\n\n');
-        if (!parsedEmlData.body) text = '';
-      } else if (isHtml) {
-        source = 'HTML email';
-        text = htmlToText(content);
-      }
+  if (isImage || isPdf) {
+    readVisualFile(file, isPdf, loadId);
+    return;
+  }
 
-      if (!text) {
-        filePrivacyNote.textContent = "We couldn't read any text from this file. Please copy the words of the message and paste them into the box below.";
-        filePrivacyNote.classList.add('privacy-note--warn');
-      } else {
-        if (!messageInput.value.trim()) messageInput.value = text;
-        filePrivacyNote.textContent = `${source} read. The text is in the box below, ready to analyse.`;
-        filePrivacyNote.classList.remove('privacy-note--warn');
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    if (loadId !== fileLoadId) return;
+    const content = e.target.result;
+    let text = '';
+    let source = 'File';
+    if (isEml) {
+      parsedEmlData = parseEml(content);
+      ownAddresses  = parsedEmlData.recipients;
+      source = `Email from ${parsedEmlData.from || 'an unknown sender'}`;
+      text = [
+        parsedEmlData.subject ? `Subject: ${parsedEmlData.subject}` : '',
+        parsedEmlData.body
+      ].filter(Boolean).join('\n\n');
+      if (!parsedEmlData.body) text = '';
+      text = hideOwnAddresses(text);
+
+      const senderEl  = document.getElementById('sender-value');
+      const subjectEl = document.getElementById('sender-subject');
+      if (senderEl && !senderEl.value.trim() && parsedEmlData.fromAddress) senderEl.value = parsedEmlData.fromAddress;
+      if (subjectEl && !subjectEl.value.trim() && parsedEmlData.subject) subjectEl.value = hideOwnAddresses(parsedEmlData.subject);
+    } else if (isHtml) {
+      source = 'HTML email';
+      text = htmlToText(content);
+    }
+
+    if (!text) {
+      setFileNote(NO_TEXT_NOTE, true);
+    } else {
+      const filled = fillMessage(text);
+      setFileNote((filled
+        ? `${source} read. The text is in the box below, ready to analyse.`
+        : `${source} read, but the box below already had your own text in it, so we left that alone.`)
+        + (ownAddresses.length ? ' Your own email address has been replaced with [recipient email].' : ''));
+    }
+  };
+  reader.readAsText(file);
+}
+
+// PDFs and screenshots: pull the words out so nobody has to retype them.
+async function readVisualFile(file, isPdf, loadId) {
+  const current = () => loadId === fileLoadId;
+  const kind = isPdf ? 'PDF' : 'screenshot';
+  const tip  = isPdf ? '' : ` ${IMAGE_TIP}`;
+
+  if (file.size > MAX_READ_BYTES) {
+    setFileNote(`This ${kind} is too large for us to read. Please copy the words of the message and paste them into the box below.${tip}`, true);
+    return;
+  }
+
+  readingFile = true;
+  syncAnalyseBtn();
+  const onStatus = (message) => { if (current()) setFileNote(message); };
+
+  try {
+    const result = isPdf ? await readPdf(file, onStatus) : await readImage(file, onStatus);
+    if (!current()) return;
+
+    ownAddresses = recipientsInPrintedHeader(result.raw);
+    const text = hideOwnAddresses(tidyExtractedText(result.raw));
+
+    if (!text) {
+      setFileNote((result.ocrFailed
+        ? "This PDF is a scan and we couldn't load the text reader to read it. Please copy the words of the message and paste them into the box below."
+        : NO_TEXT_NOTE) + tip, true);
+      return;
+    }
+
+    const notes = [];
+    if (!fillMessage(text)) {
+      notes.push(`We read the ${kind}, but the box below already had your own text in it, so we left that alone.`);
+    } else if (isPdf) {
+      const pages = result.readPages === 1 ? '1 page' : `${result.readPages} pages`;
+      notes.push(`PDF read (${pages}${result.readPages < result.totalPages ? ` of ${result.totalPages}` : ''}). The text is in the box below, ready to analyse.`);
+      if (result.ocrPages) notes.push('Some of it was read from a scanned image, which can go wrong, so check it against the original.');
+      if (result.ocrFailed) notes.push("Scanned pages were skipped because the text reader couldn't be loaded.");
+      notes.push('The PDF itself is never uploaded, only the text if you choose to submit a report.');
+    } else {
+      notes.push('We read the text from your screenshot and put it in the box below. Screenshots can be misread, so check it matches the message.');
+    }
+
+    if (isPdf) {
+      const senderEl = document.getElementById('sender-value');
+      const sender = senderFromFileName(file.name, selectedType);
+      if (sender && senderEl && !senderEl.value.trim() && !ownAddresses.includes(sender.toLowerCase())) {
+        senderEl.value = sender;
+        notes.push(`We filled in the sender from the file name (${sender}). Change it above if that isn't who sent the message.`);
       }
-    };
-    reader.readAsText(file);
+    }
+    if (ownAddresses.length) notes.push('Your own email address has been replaced with [recipient email].');
+
+    setFileNote(notes.join(' ') + tip);
+  } catch (err) {
+    if (!current()) return;
+    console.error('File read error:', err);
+    const reason = err?.name === 'PasswordException' ? 'This PDF is locked with a password, so we can\'t read it.'
+                 : err?.name === 'InvalidPDFException' ? 'This file doesn\'t look like a PDF we can read.'
+                 : `We couldn't read this ${kind} (the reader may not have loaded if you're offline).`;
+    setFileNote(`${reason} Please copy the words of the message and paste them into the box below.${tip}`, true);
+  } finally {
+    if (current()) {
+      readingFile = false;
+      syncAnalyseBtn();
+    }
   }
 }
 
 function clearFile() {
+  fileLoadId++;
+  readingFile   = false;
+  syncAnalyseBtn();
   uploadedFile  = null;
   parsedEmlData = null;
+  ownAddresses  = [];
+  // Text that came from the file goes with it; anything the visitor typed stays.
+  if (autoFilledText && messageInput.value === autoFilledText) messageInput.value = '';
+  autoFilledText = '';
   fileInput.value = '';
   filePreviewImg.src = '';
   filePreviewImg.classList.remove('hidden');
@@ -534,8 +956,7 @@ function clearFile() {
   dropPrompt.classList.remove('hidden');
   filePreviewWrap.classList.add('hidden');
   dropZone.classList.remove('has-image', 'drag-over');
-  filePrivacyNote.textContent = '';
-  filePrivacyNote.classList.remove('privacy-note--warn');
+  setFileNote('');
 }
 
 dropZone.addEventListener('click', (e) => { if (e.target !== removeFileBtn) fileInput.click(); });
@@ -594,7 +1015,9 @@ function observablesFor(text, senderValue) {
   const iocs = extractIOCs(text);
   const phones = [...iocs.phones];
   const emails = [...iocs.emails];
-  const domains = [...iocs.domains];
+  // Domains of addresses in the text count too, so a known-bad domain is
+  // caught whether it shows up in a link or in an email address.
+  const domains = [...iocs.domains, ...iocs.emails.map(e => e.split('@').pop())];
   const sender = (senderValue || '').trim();
   if (sender.includes('@') && /\.[a-z]{2,}$/i.test(sender)) {
     emails.push(sender);
@@ -607,7 +1030,7 @@ function observablesFor(text, senderValue) {
 }
 
 async function cacheKeyFor(payload) {
-  const raw = JSON.stringify([payload.messageType, payload.platform, payload.text.toLowerCase().replace(/\s+/g, ' ')]);
+  const raw = JSON.stringify([payload.messageType, payload.platform, payload.text.toLowerCase().replace(/\s+/g, ' '), payload.observables]);
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
   return 'sh-ai-' + Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
 }
@@ -639,6 +1062,41 @@ async function analyseWithClaude(text, messageType) {
   return data;
 }
 
+// ── Form view / result view ───────────────────────────────────────────────────
+// The result takes over the page instead of appearing under a long form. It is
+// a history entry of its own, so the browser's Back button returns to the form
+// with everything still filled in rather than leaving the checker.
+function showResultView() {
+  checkForm.classList.add('hidden');
+  resultView.classList.remove('hidden');
+  document.body.classList.add('showing-result');
+  if (history.state?.view !== 'result') history.pushState({ view: 'result' }, '');
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  resultHeading.focus({ preventScroll: true });
+}
+
+function showFormView() {
+  resultView.classList.add('hidden');
+  checkForm.classList.remove('hidden');
+  document.body.classList.remove('showing-result');
+  // Back to the message itself when there is one to edit
+  if (stepContent.classList.contains('hidden')) window.scrollTo({ top: 0, behavior: 'instant' });
+  else stepContent.scrollIntoView({ behavior: 'instant', block: 'start' });
+}
+
+function leaveResultView() {
+  if (history.state?.view === 'result') history.back();   // popstate shows the form
+  else showFormView();
+}
+
+window.addEventListener('popstate', (e) => {
+  if (e.state?.view === 'result' && checkResult.innerHTML) showResultView();
+  else showFormView();
+});
+
+// A reload keeps the history entry but not the result
+if (history.state?.view === 'result') history.replaceState(null, '');
+
 // ── Analyse ───────────────────────────────────────────────────────────────────
 analyseBtn.addEventListener('click', async () => {
   const text      = messageInput.value;
@@ -655,30 +1113,33 @@ analyseBtn.addEventListener('click', async () => {
     ? { risk: 'inconclusive', signals: [], category: null, score: 0 }
     : analyseMessage(text);
 
-  // Show regex result immediately so there's no blank wait
-  renderResult(regexResult.risk, regexResult.signals, regexResult.category, text, imageOnly, null);
-  clearBtn.classList.remove('hidden');
-  checkResult.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-
   // Ask the AI only when the local rules can't call it high risk on their own
-  if (!imageOnly && shouldAskAi(regexResult, text)) {
+  const askAi = !imageOnly && shouldAskAi(regexResult, text);
+
+  // Show what the rules found straight away so there's no blank wait
+  renderResult(regexResult.risk, regexResult.signals, regexResult.category, text, imageOnly, askAi);
+  clearBtn.classList.remove('hidden');
+  showResultView();
+
+  if (askAi) {
     showAiPending();
-    analyseBtn.disabled = true;
+    aiRunning = true;
+    syncAnalyseBtn();
     try {
       const aiResult = await analyseWithClaude(text, selectedType?.id ?? null);
       updateResultWithAi(aiResult);
     } catch (err) {
       showAiFailed(err?.message);
     } finally {
-      analyseBtn.disabled = false;
+      aiRunning = false;
+      syncAnalyseBtn();
     }
   }
 });
 
-clearBtn.addEventListener('click', () => {
+function startOver() {
   messageInput.value = '';
   clearFile();
-  checkResult.classList.add('hidden');
   checkResult.innerHTML = '';
   clearBtn.classList.add('hidden');
   // Reset type selection
@@ -686,13 +1147,18 @@ clearBtn.addEventListener('click', () => {
   typeGrid.querySelectorAll('.type-card').forEach(c => c.classList.remove('selected'));
   typeGrid.querySelectorAll('input[type="radio"]').forEach(r => r.checked = false);
   [stepSender, stepContent, stepAction].forEach(s => s.classList.add('hidden'));
+  leaveResultView();
   window.scrollTo({ top: 0, behavior: 'smooth' });
-});
+}
+
+clearBtn.addEventListener('click', startOver);
+newCheckBtn.addEventListener('click', startOver);
+editBtn.addEventListener('click', leaveResultView);
 
 // ── AI result helpers ─────────────────────────────────────────────────────────
 function showAiPending() {
   const el = document.getElementById('ai-analysis');
-  if (el) el.innerHTML = `<p class="ai-pending">Analysing with AI <span class="ai-dots">…</span></p>`;
+  if (el) el.innerHTML = `<p class="ai-pending">Running a deeper check <span class="ai-dots">…</span></p>`;
 }
 
 function showAiFailed(code) {
@@ -704,6 +1170,7 @@ function showAiFailed(code) {
   };
   const msg = messages[code] ?? "We couldn't run the deeper AI check this time, but the pattern check above still applies.";
   el.innerHTML = `<p class="ai-unavailable">${escapeHtml(msg)}</p>`;
+  settlePendingBanner('Quick assessment');
 }
 
 function updateResultWithAi(ai) {
@@ -717,7 +1184,26 @@ function updateResultWithAi(ai) {
     : `<span class="badge">None detected</span>`;
   const list = (items) => `<ul class="ai-list">${items.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ul>`;
 
-  el.innerHTML = `
+  // A match on the curated known-indicator list is answered without the AI
+  const known = ai.source === 'known_indicator';
+  const typeLabels = { domain: 'Domain', email: 'Email', phone: 'Phone', url: 'Link' };
+
+  el.innerHTML = known ? `
+    <div class="ai-result">
+      <p class="eyebrow">Known scam indicator</p>
+      <p class="ai-risk ${riskClass}">High risk</p>
+      <p class="ai-reasoning">${escapeHtml(ai.reasoning)}</p>
+      <ul class="enrich-list">
+        ${(ai.known_matches ?? []).map(m => `
+          <li>
+            <span class="badge high">${escapeHtml(typeLabels[m.type] ?? 'Indicator')}</span>
+            <code class="enrich-ioc">${escapeHtml(m.value)}</code>
+            ${escapeHtml(m.label)}
+          </li>`).join('')}
+      </ul>
+      ${ai.signals?.length ? `<div class="report-tags" style="margin-top:0.5rem">${signalHTML}</div>` : ''}
+      <p class="ai-disclaimer">Matched against Scam Harbor's moderator-maintained list. No AI was used for this result.</p>
+    </div>` : `
     <div class="ai-result">
       <p class="eyebrow">AI analysis <span class="ai-badge">Claude</span></p>
       <p class="ai-risk ${riskClass}">${escapeHtml({ high: 'High risk', medium: 'Watch closely', low: 'Looks okay' }[ai.risk] ?? ai.risk)}</p>
@@ -736,22 +1222,15 @@ function updateResultWithAi(ai) {
 
   // Upgrade the risk banner if Claude rates it higher than regex did
   const riskOrder = { low: 0, medium: 1, high: 2 };
-  const currentRisk = checkResult.querySelector('.result-risk')?.dataset.risk ?? 'low';
-  if ((riskOrder[ai.risk] ?? 0) > (riskOrder[currentRisk] ?? 0)) {
-    const banner = checkResult.querySelector('.result-risk');
-    if (banner) {
-      banner.className = `result-risk ${riskClass}`;
-      banner.dataset.risk = ai.risk;
-      const labels    = { high: 'High risk', medium: 'Watch closely', low: 'Looks okay' };
-      const summaries = {
-        high:   'This message contains several warning signs common in scams. Do not act on it, click any links, or share personal information.',
-        medium: 'This message shows patterns that scammers commonly use. Pause and verify independently before responding.',
-        low:    'No clear scam signals were detected, but always stay cautious with unexpected messages.'
-      };
-      banner.querySelector('.result-risk-label').textContent  = labels[ai.risk];
-      banner.querySelector('.result-summary').textContent     = summaries[ai.risk];
-      banner.querySelector('.eyebrow').textContent            = 'Risk assessment';
-    }
+  const banner = checkResult.querySelector('.result-risk');
+  const currentRisk = banner?.dataset.risk ?? 'low';
+  if (banner && (riskOrder[ai.risk] ?? 0) > (riskOrder[currentRisk] ?? 0)) {
+    setBanner(banner, ai.risk, {
+      eyebrow: 'Risk assessment',
+      summary: known
+        ? 'This message contains a sender, link or number already known to be used in scams. Do not act on it, click any links, or share personal information.'
+        : undefined
+    });
     // The rules said "low", so the page offered a "still feels off?" prompt.
     // After an AI upgrade that wording contradicts the result.
     const override = checkResult.querySelector('.result-override');
@@ -759,19 +1238,54 @@ function updateResultWithAi(ai) {
       override.querySelector('p').textContent = 'Help warn others by reporting this message.';
       override.querySelector('#override-btn').textContent = 'Report it';
     }
+  } else {
+    settlePendingBanner('Risk assessment');
   }
 }
 
+// ── Verdict banner ────────────────────────────────────────────────────────────
+const RISK_LABELS  = { high: 'High risk', medium: 'Watch closely', low: 'Looks okay', inconclusive: 'Cannot assess yet', pending: 'Still checking…' };
+const RISK_CLASSES = { high: 'risk-high', medium: 'risk-medium', low: 'risk-low', inconclusive: 'risk-inconclusive', pending: 'risk-pending' };
+const RISK_ICONS   = { high: '!', medium: '!', low: '✓', inconclusive: '?', pending: '…' };
+const RISK_SUMMARIES = {
+  high:         'This message contains several warning signs common in scams. Do not act on it, click any links, or share personal information.',
+  medium:       'This message shows patterns that scammers commonly use. Pause and verify independently before responding.',
+  low:          'No clear scam signals were detected, but always stay cautious with unexpected messages.',
+  inconclusive: 'We have no message text to check. Go back and type or paste the words of the message to get an assessment.',
+  pending:      'Our quick pattern check found nothing obvious. A deeper check is running, so please wait for it before deciding anything.'
+};
+
+function bannerInnerHTML(state, eyebrow) {
+  return `
+      <span class="result-risk-icon" aria-hidden="true">${RISK_ICONS[state]}</span>
+      <div class="result-risk-body">
+        <p class="eyebrow">${eyebrow}</p>
+        <p class="result-risk-label">${RISK_LABELS[state]}</p>
+        <p class="result-summary">${RISK_SUMMARIES[state]}</p>
+      </div>`;
+}
+
+function setBanner(banner, risk, { eyebrow, summary } = {}) {
+  banner.className = `result-risk ${RISK_CLASSES[risk]}`;
+  banner.dataset.risk = risk;
+  delete banner.dataset.pending;
+  banner.querySelector('.result-risk-icon').textContent  = RISK_ICONS[risk];
+  banner.querySelector('.result-risk-label').textContent = RISK_LABELS[risk];
+  banner.querySelector('.result-summary').textContent    = summary ?? RISK_SUMMARIES[risk];
+  if (eyebrow) banner.querySelector('.eyebrow').textContent = eyebrow;
+}
+
+// While the AI check runs, a "low" from the rules is held back: a big green
+// "Looks okay" that turns red a few seconds later is worse than a short wait.
+function settlePendingBanner(eyebrow) {
+  const banner = checkResult.querySelector('.result-risk');
+  if (banner?.dataset.pending) setBanner(banner, banner.dataset.risk, { eyebrow });
+}
+
 // ── Render result ─────────────────────────────────────────────────────────────
-function renderResult(risk, signals, category, text, imageOnly, _unused) {
-  const riskLabels = { high: 'High risk', medium: 'Watch closely', low: 'Looks okay', inconclusive: 'Cannot assess yet' };
-  const riskClasses = { high: 'risk-high', medium: 'risk-medium', low: 'risk-low', inconclusive: 'risk-inconclusive' };
-  const riskSummaries = {
-    high:         'This message contains several warning signs common in scams. Do not act on it, click any links, or share personal information.',
-    medium:       'This message shows patterns that scammers commonly use. Pause and verify independently before responding.',
-    low:          'No clear scam signals were detected, but always stay cautious with unexpected messages.',
-    inconclusive: 'A file was uploaded but there is no message text to check. Paste the words of the message into the text box to get an assessment.'
-  };
+function renderResult(risk, signals, category, text, imageOnly, aiPending) {
+  // data-risk always holds what the rules found; "pending" is only how it looks
+  const shown = aiPending && risk === 'low' ? 'pending' : risk;
 
   const signalHTML = signals.length
     ? signals.map(s => `<span class="badge">${s}</span>`).join('')
@@ -780,7 +1294,7 @@ function renderResult(risk, signals, category, text, imageOnly, _unused) {
   const imageNote = imageOnly ? `
     <div class="result-row result-row--prompt">
       <p class="result-row-label">Next step</p>
-      <p class="result-summary" style="margin:0">Paste the text from the screenshot into the message box above — even a few lines is enough for the checker to identify red flags.</p>
+      <p class="result-summary" style="margin:0">We couldn't read the words in your screenshot. Choose "Edit message" and type what it says into the message box. Even a few lines is enough for the checker to identify red flags.</p>
     </div>` : '';
 
   const platformOptions = PLATFORMS.map(p => `<option value="${p}">${p}</option>`).join('');
@@ -828,12 +1342,10 @@ function renderResult(risk, signals, category, text, imageOnly, _unused) {
       <div id="submit-status" aria-live="polite"></div>
     </div>`;
 
-  checkResult.classList.remove('hidden');
+  const checkedText = hideOwnAddresses(text).trim();
+
   checkResult.innerHTML = `
-    <div class="result-risk ${riskClasses[risk]}" data-risk="${risk}">
-      <p class="eyebrow">Quick assessment</p>
-      <p class="result-risk-label">${riskLabels[risk]}</p>
-      <p class="result-summary">${riskSummaries[risk]}</p>
+    <div class="result-risk ${RISK_CLASSES[shown]}" data-risk="${risk}"${shown === 'pending' ? ' data-pending="1"' : ''}>${bannerInnerHTML(shown, 'Quick assessment')}
     </div>
     <div id="ai-analysis" class="ai-analysis"></div>
     ${imageNote}
@@ -847,6 +1359,11 @@ function renderResult(risk, signals, category, text, imageOnly, _unused) {
       <p>Stop responding. Do not click any links or share codes. Verify through the official platform or organisation directly. If money or personal data was already shared, contact your bank and report the incident.</p>
     </div>
     <div id="ioc-enrich" class="ioc-enrich"></div>
+    ${checkedText ? `
+      <details class="result-checked">
+        <summary>The message we checked</summary>
+        <pre>${escapeHtml(checkedText)}</pre>
+      </details>` : ''}
     ${submitSection}
     ${risk === 'low' ? `
       <div class="result-override">
@@ -919,6 +1436,10 @@ async function handleSubmit(messageText, detectedSignals) {
   const senderPlatform = document.getElementById('sender-platform')?.value;
   const effectivePlatform = platform || senderPlatform || selectedType?.label || null;
 
+  // The text was captured when the message was analysed; make sure the
+  // reporter's own address is out of it before anything is stored.
+  messageText = hideOwnAddresses(messageText);
+
   submitBtn.disabled = true;
   submitBtn.textContent = 'Submitting…';
   statusEl.innerHTML = '';
@@ -939,17 +1460,12 @@ async function handleSubmit(messageText, detectedSignals) {
 
     if (rpcError) throw rpcError;
 
-    // Extract and store atomic IOCs
-    if (messageText) {
-      const iocs = extractIOCs(messageText);
-      const rows = [
-        ...iocs.urls.map(v    => ({ report_id: reportId, type: 'url',    value: v, context: 'auto-extracted' })),
-        ...iocs.domains.map(v => ({ report_id: reportId, type: 'domain', value: v, context: 'auto-extracted' })),
-        ...iocs.emails.map(v  => ({ report_id: reportId, type: 'email',  value: v, context: 'auto-extracted' })),
-        ...iocs.phones.map(v  => ({ report_id: reportId, type: 'phone',  value: v, context: 'auto-extracted' })),
-        ...iocs.ips.map(v     => ({ report_id: reportId, type: 'ip',     value: v, context: 'auto-extracted' })),
-      ];
-      if (rows.length) await getDb().from('attributes').insert(rows);
+    // Store indicators: everything found in the text, plus who sent it
+    const rows = indicatorRows(messageText).map(r => ({ ...r, report_id: reportId }));
+    let indicatorsFailed = false;
+    if (rows.length) {
+      const { error: attrError } = await getDb().from('attributes').insert(rows);
+      if (attrError) { console.error('Indicator save error:', attrError); indicatorsFailed = true; }
     }
 
     if (uploadedFile && uploadedFile.type.startsWith('image/')) {
@@ -962,7 +1478,7 @@ async function handleSubmit(messageText, detectedSignals) {
       await getDb().from('report_media').insert({ report_id: reportId, storage_path: path });
     }
 
-    statusEl.innerHTML = `<p class="submit-success">Thank you — your report is in the moderation queue and will be reviewed before being published.</p>`;
+    statusEl.innerHTML = `<p class="submit-success">Thank you — your report is in the moderation queue and will be reviewed before being published.${indicatorsFailed ? ' The links and addresses from the message could not be saved with it.' : ''}</p>`;
     submitBtn.textContent = 'Submitted';
 
   } catch (err) {
@@ -971,6 +1487,39 @@ async function handleSubmit(messageText, detectedSignals) {
     submitBtn.disabled = false;
     submitBtn.textContent = 'Submit report';
   }
+}
+
+// The sender typed in step 2 (or read from an uploaded email)
+function senderIndicator() {
+  const value = (document.getElementById('sender-value')?.value ?? '').trim();
+  if (!value || value.length > 200) return null;
+  const email = addressesIn(value)[0];
+  if (email) return { type: 'email', value: email };
+  if (/^\+?[\d\s().-]{7,24}$/.test(value) && value.replace(/\D/g, '').length >= 7) return { type: 'phone', value };
+  if (['dm', 'chat', 'dating'].includes(selectedType?.id)) return { type: 'username', value };
+  return null;
+}
+
+function indicatorRows(messageText) {
+  const iocs = extractIOCs(messageText || '');
+  const candidates = [
+    ...iocs.urls.map(value    => ({ type: 'url',    value, context: 'auto-extracted' })),
+    ...iocs.domains.map(value => ({ type: 'domain', value, context: 'auto-extracted' })),
+    ...iocs.emails.map(value  => ({ type: 'email',  value: value.toLowerCase(), context: 'auto-extracted' })),
+    ...iocs.phones.map(value  => ({ type: 'phone',  value, context: 'auto-extracted' })),
+    ...iocs.ips.map(value     => ({ type: 'ip',     value, context: 'auto-extracted' }))
+  ];
+  if (parsedEmlData?.replyTo) candidates.unshift({ type: 'email', value: parsedEmlData.replyTo, context: 'reply-to' });
+  const sender = senderIndicator();
+  if (sender) candidates.unshift({ ...sender, context: 'sender' });
+
+  const seen = new Set();
+  return candidates.filter(({ type, value }) => {
+    const key = `${type}|${type === 'phone' ? value.replace(/\D/g, '') : value.toLowerCase()}`;
+    if (seen.has(key) || (type === 'email' && ownAddresses.includes(value.toLowerCase()))) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 async function categoryIdFromSlug(slug) {

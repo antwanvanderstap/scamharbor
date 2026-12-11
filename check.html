@@ -36,6 +36,9 @@
       <main>
         <section class="section check-section">
 
+          <!-- The form. Hidden while a result is on screen. -->
+          <div id="check-form" class="check-form">
+
           <!-- Step 1: Message type -->
           <div class="check-step" id="step-type">
             <p class="step-label"><span class="step-num">1</span> What did you receive?</p>
@@ -67,7 +70,7 @@
                   <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
                 </div>
                 <p class="drop-label">Drop a file here, or <span class="drop-link">browse</span></p>
-                <p class="drop-hint" id="drop-hint">Screenshot (JPG, PNG) — stays in your browser, never uploaded until you submit</p>
+                <p class="drop-hint" id="drop-hint">Screenshot or PDF — stays in your browser, never uploaded until you submit</p>
               </div>
               <div id="file-preview-wrap" class="image-preview-wrap hidden">
                 <img id="file-preview-img" class="image-preview" alt="Uploaded file preview" />
@@ -76,10 +79,10 @@
               </div>
             </div>
 
-            <p id="file-privacy-note" class="privacy-note"></p>
+            <p id="file-privacy-note" class="privacy-note" aria-live="polite"></p>
 
             <label class="submit-label" style="margin-top:0.5rem">
-              Paste the message text <span class="step-optional">(or type what you can read in the screenshot)</span>
+              Paste the message text <span class="step-optional">(filled in for you when we can read an uploaded file)</span>
               <textarea
                 id="message-input"
                 class="message-textarea"
@@ -96,8 +99,17 @@
             <button id="clear-btn" class="button button-secondary hidden" type="button">Start over</button>
           </div>
 
-          <!-- Results -->
-          <div id="check-result" class="checker-result hidden" aria-live="polite"></div>
+          </div>
+
+          <!-- Result view: takes the place of the form once a message is analysed -->
+          <div id="result-view" class="result-view hidden">
+            <div class="result-view-bar">
+              <button id="edit-btn" class="button button-secondary" type="button">← Edit message</button>
+              <button id="new-check-btn" class="button button-secondary" type="button">Check another message</button>
+            </div>
+            <h2 id="result-heading" class="result-view-title" tabindex="-1">Your result</h2>
+            <div id="check-result" class="checker-result" aria-live="polite"></div>
+          </div>
 
         </section>
       </main>

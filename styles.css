@@ -988,6 +988,153 @@ h3 {
   font-size: 0.93rem;
 }
 
+/* ── Check page: result view ──────────────────────────────────────────────────
+   Once a message is analysed the form is swapped for this view, so the verdict
+   is the first thing on screen instead of sitting under the form. */
+.check-form {
+  display: grid;
+  gap: 1.4rem;
+}
+
+.result-view {
+  display: grid;
+  gap: 1rem;
+  animation: riseIn 320ms ease both;
+}
+
+body.showing-result .check-hero {
+  display: none;
+}
+
+.result-view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.result-view-bar .button {
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.check-form .button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+  transform: none;
+}
+
+.result-view-title {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 1.05rem;
+  margin: 0;
+}
+
+.result-view-title:focus {
+  outline: none;
+}
+
+.result-view .checker-result {
+  animation: none;
+}
+
+.result-view .result-risk {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.3rem 1.3rem 1.4rem;
+  border-width: 2px;
+}
+
+.result-risk-icon {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  background: var(--muted);
+}
+
+.risk-high .result-risk-icon { background: var(--accent-strong); }
+.risk-medium .result-risk-icon { background: #8a6200; }
+.risk-low .result-risk-icon { background: var(--teal); }
+
+.result-risk-body {
+  min-width: 0;
+}
+
+.result-view .result-risk-label {
+  font-size: clamp(1.7rem, 5vw, 2.3rem);
+  line-height: 1.1;
+  margin: 0.15rem 0 0.55rem;
+}
+
+.result-view .result-summary {
+  color: var(--ink);
+  font-size: 1rem;
+  max-width: 62ch;
+}
+
+.result-risk.risk-pending {
+  background: rgba(95, 90, 83, 0.08);
+  border: 2px dashed rgba(95, 90, 83, 0.3);
+}
+
+.result-risk.risk-pending .result-risk-label { color: var(--muted); }
+.result-risk.risk-pending .result-risk-icon { animation: ai-pulse 1.2s ease-in-out infinite; }
+
+.result-checked summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.result-checked pre {
+  margin: 0.6rem 0 0;
+  padding: 0.8rem 1rem;
+  max-height: 16rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+@media (max-width: 640px) {
+  .result-view-bar .button {
+    min-height: 40px;
+    padding: 0 0.8rem;
+    font-size: 0.82rem;
+  }
+
+  .result-view .result-risk {
+    gap: 0.8rem;
+    padding: 1.1rem;
+  }
+
+  .result-risk-icon {
+    width: 2.4rem;
+    height: 2.4rem;
+    font-size: 1.3rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .result-risk.risk-pending .result-risk-icon { animation: none; }
+}
+
 .result-row {
   display: grid;
   gap: 0.4rem;
