@@ -6,8 +6,11 @@
 // this function redacts again, runs the curated DB rules, asks Claude for a
 // structured verdict, and returns it.
 //
+// A match on the curated known_observables list settles the answer on its own:
+// the function returns a high-risk verdict straight away and never calls Claude.
+//
 // Secrets (Supabase → Edge Functions → Secrets):
-//   ANTHROPIC_API_KEY   required
+//   ANTHROPIC_API_KEY   required (not needed for known-indicator matches)
 //   ANTHROPIC_MODEL     optional, default "claude-haiku-5-5"
 //   ALLOWED_ORIGINS     optional, comma-separated; default below
 //   AI_PER_VISITOR_LIMIT / AI_DAILY_LIMIT   optional rate-limit overrides
@@ -210,7 +213,7 @@ function clientIp(req: Request): string {
 
 // ── Rules ─────────────────────────────────────────────────────────────────────
 
-interface RuleHit { type: 'observable' | 'pattern'; label: string }
+interface RuleHit { type: 'observable' | 'pattern'; label: string; kind?: string; value?: string }
 interface SignalPattern { regex: string; signal_label: string; risk_weight: number }
 interface KnownObservable { type: string; value: string; label: string }
 
@@ -241,7 +244,7 @@ export function matchObservables(obs: Observables, known: KnownObservable[]): Ru
         hit = obs.urls.some((u) => u.startsWith(v));
         break;
     }
-    if (hit) hits.push({ type: 'observable', label: k.label });
+    if (hit) hits.push({ type: 'observable', label: k.label, kind: k.type, value: k.value });
   }
   return hits;
 }
@@ -299,7 +302,34 @@ export function normalise(raw: Record<string, unknown>, hits: RuleHit[]) {
     next_steps: cleanList(raw?.next_steps, 4, 200),
     pattern_description: cleanStr(raw?.pattern_description, 300),
     rule_hits: hits.length ? hits : undefined,
+    source: 'ai',
     model: MODEL,
+  };
+}
+
+/** Verdict for a message that contains a curated known-bad indicator. No AI involved. */
+export function knownIndicatorVerdict(hits: RuleHit[]) {
+  const known = hits.filter((h) => h.type === 'observable');
+  const signals = [...new Set(
+    hits.filter((h) => h.type === 'pattern' && SIGNAL_LABELS.includes(h.label)).map((h) => h.label),
+  )];
+  return {
+    risk: 'high',
+    confidence: 'high',
+    category: null,
+    signals,
+    reasoning: "This message contains a sender, link or number that is on Scam Harbor's list of known scam indicators.",
+    red_flags: [],
+    next_steps: [
+      "Don't reply, click any links or open attachments.",
+      'If it claims to be from a company you use, contact that company through its official app or a number you look up yourself.',
+      'If you already paid or shared details, contact your bank and change your passwords now.',
+      'Report and block the sender.',
+    ],
+    pattern_description: '',
+    known_matches: known.slice(0, 5).map((h) => ({ type: h.kind, value: h.value, label: h.label })),
+    rule_hits: hits,
+    source: 'known_indicator',
   };
 }
 
@@ -348,9 +378,6 @@ export async function handler(req: Request): Promise<Response> {
   if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' }, origin);
   if (origin && !ALLOWED_ORIGINS.includes(origin)) return json(403, { error: 'origin_not_allowed' }, origin);
 
-  const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
-  if (!apiKey) return json(500, { error: 'not_configured' }, origin);
-
   let body: Record<string, unknown>;
   try {
     body = await req.json();
@@ -361,16 +388,6 @@ export async function handler(req: Request): Promise<Response> {
   const rawText = typeof body.text === 'string' ? body.text.trim() : '';
   if (!rawText) return json(400, { error: 'empty_message' }, origin);
   if (rawText.length > MAX_TEXT) return json(413, { error: 'message_too_long' }, origin);
-
-  // Rate limits: per visitor (hashed IP, never stored raw) and a daily site-wide cap
-  const visitor = await sha256Hex(`${clientIp(req)}|${Deno.env.get('RATE_LIMIT_SALT') ?? 'scamharbor'}`);
-  const today = new Date().toISOString().slice(0, 10);
-  const [visitorOk, dailyOk] = await Promise.all([
-    rateLimitOk(`v:${visitor}`, PER_VISITOR_LIMIT, PER_VISITOR_WINDOW_S),
-    rateLimitOk(`day:${today}`, DAILY_LIMIT, 86_400),
-  ]);
-  if (!visitorOk) return json(429, { error: 'rate_limited' }, origin);
-  if (!dailyOk) return json(503, { error: 'daily_limit' }, origin);
 
   const text = redact(rawText);
   const messageType = cleanStr(body.messageType, 40, 'unknown');
@@ -388,6 +405,23 @@ export async function handler(req: Request): Promise<Response> {
     dbSelect<KnownObservable>('known_observables?select=type,value,label'),
   ]);
   const hits = [...matchPatterns(text, patterns), ...matchObservables(observables, known)];
+
+  // A known-bad indicator settles it: answer from the list, skip the AI call
+  // (and its rate limits) entirely.
+  if (hits.some((h) => h.type === 'observable')) return json(200, knownIndicatorVerdict(hits), origin);
+
+  const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
+  if (!apiKey) return json(500, { error: 'not_configured' }, origin);
+
+  // Rate limits: per visitor (hashed IP, never stored raw) and a daily site-wide cap
+  const visitor = await sha256Hex(`${clientIp(req)}|${Deno.env.get('RATE_LIMIT_SALT') ?? 'scamharbor'}`);
+  const today = new Date().toISOString().slice(0, 10);
+  const [visitorOk, dailyOk] = await Promise.all([
+    rateLimitOk(`v:${visitor}`, PER_VISITOR_LIMIT, PER_VISITOR_WINDOW_S),
+    rateLimitOk(`day:${today}`, DAILY_LIMIT, 86_400),
+  ]);
+  if (!visitorOk) return json(429, { error: 'rate_limited' }, origin);
+  if (!dailyOk) return json(503, { error: 'daily_limit' }, origin);
 
   const raw = await askClaude(apiKey, buildUserTurn(text, messageType, platform, hits));
   if (!raw) return json(502, { error: 'ai_unavailable' }, origin);

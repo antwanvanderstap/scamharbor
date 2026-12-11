@@ -143,7 +143,7 @@ async function loadQueue() {
       id, title, message_text, platform, severity, confidence, submitted_at,
       categories ( name ),
       signals    ( label ),
-      attributes ( type, value )
+      attributes ( id, type, value, context )
     `)
     .in('confidence', ['unreviewed', 'community_confirmed'])
     .order('submitted_at', { ascending: true });
@@ -195,10 +195,15 @@ function renderQueueShell(unreviewed, community) {
           Community confirmed
           <span class="queue-tab-count" id="tab-count-community">${community.length}</span>
         </button>
+        <button class="queue-tab ${activeTab === 'known' ? 'active' : ''}"
+                data-tab="known" role="tab" aria-selected="${activeTab === 'known'}">
+          Known bad indicators
+          <span class="queue-tab-count" id="tab-count-known">–</span>
+        </button>
       </div>
 
       <div id="report-list" aria-live="polite">
-        ${cardList(active)}
+        ${activeTab === 'known' ? '' : cardList(active)}
       </div>
     </section>
   `;
@@ -212,12 +217,14 @@ function renderQueueShell(unreviewed, community) {
         t.classList.toggle('active', on);
         t.setAttribute('aria-selected', on);
       });
+      if (activeTab === 'known') { renderKnownPanel(); return; }
       document.getElementById('report-list').innerHTML = cardList(list);
       bindHandlers();
     });
   });
 
   bindHandlers();
+  loadKnown().then(() => { if (activeTab === 'known') renderKnownPanel(); });
 }
 
 function cardList(reports) {
@@ -225,6 +232,176 @@ function cardList(reports) {
     return '<p style="color:var(--muted);padding:0.75rem 0;font-size:0.9rem">No reports in this queue.</p>';
   }
   return reports.map(reportCard).join('');
+}
+
+// ── Known bad indicators ───────────────────────────────────────────────────────
+// Curated exact-match list (known_observables). A message containing one of
+// these is rated high risk straight away, without an AI call.
+
+const KNOWN_TYPES = { domain: 'Domain', email: 'Email', phone: 'Phone', url: 'Link' };
+let knownItems = [];
+let knownLoadError = null;
+
+async function loadKnown() {
+  const { data, error } = await getDb()
+    .from('known_observables')
+    .select('id, type, value, label, source, created_at')
+    .order('created_at', { ascending: false });
+  knownLoadError = error?.message ?? null;
+  knownItems = data || [];
+  updateKnownCount();
+}
+
+function updateKnownCount() {
+  const el = document.getElementById('tab-count-known');
+  if (el) el.textContent = knownLoadError ? '!' : knownItems.length;
+}
+
+/** Puts a typed value into the exact form the checker matches against. */
+function normaliseKnown(type, raw) {
+  let v = String(raw).trim().toLowerCase();
+  if (!v) return { error: 'Enter a value.' };
+
+  if (type === 'domain') {
+    v = v.replace(/^[a-z][a-z0-9+.-]*:\/\//, '').split(/[/?#]/)[0];
+    v = v.split('@').pop().replace(/:\d+$/, '').replace(/^www\./, '').replace(/\.$/, '');
+    if (!/^(?:[a-z0-9-]+\.)+[a-z]{2,}$/.test(v)) return { error: 'That is not a valid domain, e.g. example.com.' };
+  } else if (type === 'email') {
+    if (!/^[a-z0-9._%+-]+@(?:[a-z0-9-]+\.)+[a-z]{2,}$/.test(v)) return { error: 'That is not a valid email address.' };
+  } else if (type === 'phone') {
+    const digits = v.replace(/\D/g, '');
+    if (digits.length < 7 || digits.length > 15) return { error: 'A phone number needs 7 to 15 digits.' };
+    v = (v.startsWith('+') ? '+' : '') + digits;
+  } else if (type === 'url') {
+    let u;
+    try { u = new URL(v); } catch { return { error: 'Enter a full link starting with http:// or https://.' }; }
+    if (!['http:', 'https:'].includes(u.protocol)) return { error: 'Enter a full link starting with http:// or https://.' };
+    if (u.pathname === '/' && !u.search) return { error: 'That link is just a site address. Add it as a Domain instead.' };
+    v = v.split('#')[0];
+  } else {
+    return { error: 'Unknown type.' };
+  }
+  return { value: v };
+}
+
+function knownItemHTML(k) {
+  const added = k.created_at ? new Date(k.created_at).toLocaleDateString() : '';
+  return `
+    <li class="known-item" id="known-${k.id}">
+      <span class="ioc-type-label">${esc(KNOWN_TYPES[k.type] ?? k.type)}</span>
+      <span class="mod-ioc-tag">${esc(k.value)}</span>
+      <span class="known-item-label">${esc(k.label)}</span>
+      <span class="known-item-meta">${esc([k.source, added].filter(Boolean).join(' · '))}</span>
+      <button class="mod-ioc-remove" type="button" data-known="${k.id}" aria-label="Remove ${esc(k.value)}" title="Remove from the list">&#x2715;</button>
+    </li>`;
+}
+
+function renderKnownPanel() {
+  const host = document.getElementById('report-list');
+  if (!host) return;
+
+  host.innerHTML = `
+    <form id="known-form" class="known-form" novalidate>
+      <label class="submit-label">
+        Type
+        <select id="known-type" class="submit-input">
+          ${Object.entries(KNOWN_TYPES).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
+        </select>
+      </label>
+      <label class="submit-label">
+        Value
+        <input id="known-value" type="text" class="submit-input" placeholder="sendgrit.com" autocomplete="off" spellcheck="false" />
+      </label>
+      <label class="submit-label">
+        Reason shown to visitors
+        <input id="known-label" type="text" class="submit-input" maxlength="120" placeholder="Lookalike of sendgrid.com" />
+      </label>
+      <button type="submit" class="button button-primary" id="known-add-btn" style="min-height:44px">Add</button>
+    </form>
+    <p class="known-hint">
+      Any checked message containing one of these is rated high risk immediately, with no AI call.
+      A domain also matches its subdomains and email addresses at that domain, so never add a shared
+      provider such as gmail.com.
+    </p>
+    <p id="known-status" class="known-status" aria-live="polite"></p>
+    ${knownLoadError
+      ? `<p class="submit-error">Failed to load the list: ${esc(knownLoadError)}</p>`
+      : `<ul class="known-list" id="known-list">${knownItems.map(knownItemHTML).join('')}</ul>
+         ${knownItems.length ? '' : '<p id="known-empty" style="color:var(--muted);font-size:0.9rem">Nothing on the list yet.</p>'}`}
+  `;
+
+  document.getElementById('known-form').addEventListener('submit', addKnown);
+  host.querySelectorAll('[data-known]').forEach(bindKnownRemove);
+}
+
+function bindKnownRemove(btn) {
+  btn.addEventListener('click', () => removeKnown(parseInt(btn.dataset.known)));
+}
+
+function setKnownStatus(msg, ok) {
+  const el = document.getElementById('known-status');
+  if (!el) return;
+  el.textContent = msg;
+  el.style.color = ok ? 'var(--teal)' : 'var(--accent-strong)';
+}
+
+async function addKnown(e) {
+  e.preventDefault();
+  const type  = document.getElementById('known-type').value;
+  const label = document.getElementById('known-label').value.trim();
+  const { value, error: invalid } = normaliseKnown(type, document.getElementById('known-value').value);
+  if (invalid) { setKnownStatus(invalid, false); return; }
+  if (!label)  { setKnownStatus('Add a short reason. Visitors see it when this indicator matches.', false); return; }
+
+  const btn = document.getElementById('known-add-btn');
+  btn.disabled = true;
+  const { data, error } = await getDb()
+    .from('known_observables')
+    .insert({ type, value, label, source: 'manual', added_by: currentUser.id })
+    .select('id, type, value, label, source, created_at')
+    .single();
+  btn.disabled = false;
+
+  if (error) {
+    setKnownStatus(error.code === '23505' ? `${value} is already on the list.` : `Error: ${error.message}`, false);
+    return;
+  }
+
+  knownItems.unshift(data);
+  updateKnownCount();
+  document.getElementById('known-empty')?.remove();
+  const list = document.getElementById('known-list');
+  list.insertAdjacentHTML('afterbegin', knownItemHTML(data));
+  bindKnownRemove(list.querySelector(`#known-${data.id} [data-known]`));
+  document.getElementById('known-value').value = '';
+  document.getElementById('known-label').value = '';
+  setKnownStatus(`Added ${value}.`, true);
+}
+
+async function removeKnown(id) {
+  const item = knownItems.find(k => k.id === id);
+  if (!item || !confirm(`Remove ${item.value} from the known bad list?`)) return;
+
+  const row = document.getElementById(`known-${id}`);
+  const btn = row?.querySelector('button');
+  if (btn) btn.disabled = true;
+
+  const { data, error } = await getDb()
+    .from('known_observables')
+    .delete()
+    .eq('id', id)
+    .select('id');
+
+  if (error || !data?.length) {
+    if (btn) btn.disabled = false;
+    setKnownStatus(error ? `Error: ${error.message}` : `Could not remove ${item.value}.`, false);
+    return;
+  }
+
+  knownItems = knownItems.filter(k => k.id !== id);
+  updateKnownCount();
+  row?.remove();
+  setKnownStatus(`Removed ${item.value}.`, true);
 }
 
 // ── Report card ────────────────────────────────────────────────────────────────
@@ -241,15 +418,19 @@ function reportCard(r) {
     .map(s => `<span class="badge">${esc(s.label)}</span>`)
     .join('');
 
+  // Every indicator is listed so nothing gets published unseen; each can be removed
   const iocsByType = {};
   for (const a of (r.attributes || [])) {
-    (iocsByType[a.type] ??= []).push(a.value);
+    (iocsByType[a.type] ??= []).push(a);
   }
-  const iocRows = Object.entries(iocsByType).map(([type, vals]) => `
+  const iocRows = Object.entries(iocsByType).map(([type, items]) => `
     <div class="ioc-row">
       <span class="ioc-type-label">${esc(type)}</span>
-      ${vals.slice(0, 4).map(v => `<span class="mod-ioc-tag">${esc(v)}</span>`).join('')}
-      ${vals.length > 4 ? `<span class="ioc-more">+${vals.length - 4} more</span>` : ''}
+      ${items.map(a => `
+        <span class="mod-ioc-tag" id="ioc-${a.id}">
+          ${esc(a.value)}${a.context && a.context !== 'auto-extracted' ? ` <span class="mod-ioc-context">${esc(a.context)}</span>` : ''}
+          <button class="mod-ioc-remove" type="button" data-ioc="${a.id}" data-report="${r.id}" aria-label="Remove ${esc(a.value)}" title="Remove this indicator">&#x2715;</button>
+        </span>`).join('')}
     </div>`).join('');
 
   const full      = msgStore.get(r.id) ?? '';
@@ -333,6 +514,10 @@ function bindHandlers() {
     });
   });
 
+  document.querySelectorAll('.mod-ioc-remove').forEach(btn => {
+    btn.addEventListener('click', () => removeIndicator(parseInt(btn.dataset.ioc), parseInt(btn.dataset.report)));
+  });
+
   document.querySelectorAll('.mod-approve-btn').forEach(btn => {
     btn.addEventListener('click', () => approve(parseInt(btn.dataset.id), btn.dataset.sev));
   });
@@ -365,6 +550,31 @@ async function approve(id, severity) {
 
   animateCardOut(id, 'Approved — report is now live on the community feed.');
   adjustCount(activeTab, -1);
+}
+
+async function removeIndicator(attributeId, reportId) {
+  const tag = document.getElementById(`ioc-${attributeId}`);
+  if (!tag) return;
+  tag.querySelector('button').disabled = true;
+
+  const { data, error } = await getDb()
+    .from('attributes')
+    .delete()
+    .eq('id', attributeId)
+    .select('id');
+
+  // Without a delete policy the database removes nothing and reports no error
+  if (error || !data?.length) {
+    tag.querySelector('button').disabled = false;
+    setCardStatus(reportId, error
+      ? `Error: ${error.message}`
+      : 'Could not remove the indicator. Apply migration 009 (moderator delete policy) in Supabase.', false);
+    return;
+  }
+
+  const row = tag.closest('.ioc-row');
+  tag.remove();
+  if (row && !row.querySelector('.mod-ioc-tag')) row.remove();
 }
 
 async function dismiss(id) {

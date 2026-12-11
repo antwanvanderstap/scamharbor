@@ -6,8 +6,9 @@ The message checker runs its pattern rules in the browser first. When the rules 
 check.js rules ──high──▶ show result (no AI call)
      │
      └─ low / medium ─▶ redact in browser ─▶ analyse-message (Supabase)
-                                              ├─ rate limit (per visitor + daily cap)
                                               ├─ re-redact, run signal_patterns + known_observables
+                                              ├─ known indicator hit ─▶ high risk, no AI call
+                                              ├─ rate limit (per visitor + daily cap)
                                               ├─ Claude Haiku 5.5, structured JSON output
                                               └─ validate, apply hard overrides ─▶ check.js shows it
 ```
@@ -48,7 +49,8 @@ Run these from the repo root. You need the Supabase CLI, run through `npx`.
 - **Redaction before anything leaves the browser.** Names in greetings, emails, phone numbers, one-time codes, card and Social Security numbers, and link query strings are replaced with placeholders. The function redacts again in case someone calls it directly.
 - **Indicators are kept apart from the AI.** Phone numbers, emails, domains and URLs, plus the sender field, go to the function only for matching against `known_observables`. They are never sent to Claude.
 - **Prompt injection.** The message is wrapped in random boundary tags and treated as evidence only. Text addressed to an AI is flagged as "AI manipulation attempt" and forced to high risk in code.
-- **Code-level overrides.** A `known_observables` hit always forces high risk. The AI can only raise the banner's risk, never lower it.
+- **Known indicators skip the AI.** A `known_observables` hit returns a high-risk verdict straight from the list: Claude is not called and no rate limit is spent. Moderators manage the list under **Known bad indicators** on the admin page.
+- **Code-level overrides.** The AI can only raise the banner's risk, never lower it.
 - **Escaped output.** All AI and URLhaus text is HTML-escaped before display, so a crafted message can't inject script through the AI's reply. This matters most for logged-in moderators.
 - **No content logging.** The function logs only error status codes. Visitor IPs are stored only as salted hashes in `ai_rate_limits`.
 - **Generic errors.** API error details are no longer sent back to the browser.

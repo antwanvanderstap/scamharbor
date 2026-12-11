@@ -172,6 +172,27 @@
         padding: 0.1em 0.45em;
         word-break: break-all;
       }
+      .mod-ioc-context {
+        font-family: "IBM Plex Sans", sans-serif;
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--accent-strong);
+      }
+      .mod-ioc-remove {
+        margin-left: 0.15rem;
+        padding: 0 0.2rem;
+        border: 0;
+        background: none;
+        color: var(--muted);
+        font-size: 0.72rem;
+        line-height: 1;
+        cursor: pointer;
+      }
+      .mod-ioc-remove:hover,
+      .mod-ioc-remove:focus-visible { color: var(--accent-strong); }
+      .mod-ioc-remove:disabled { opacity: 0.4; cursor: wait; }
 
       /* ── Actions row ──────────────────────────────────────────────────────────── */
       .mod-actions {
@@ -238,7 +259,30 @@
         margin: 0;
       }
 
+      /* ── Known bad indicators ─────────────────────────────────────────────────── */
+      .known-form {
+        display: grid;
+        grid-template-columns: 9rem 1fr 1.4fr auto;
+        gap: 0.75rem;
+        align-items: end;
+      }
+      .known-hint { margin: 0.6rem 0 0; font-size: 0.82rem; color: var(--muted); line-height: 1.5; }
+      .known-status { min-height: 1.2em; margin: 0.5rem 0 1rem; font-size: 0.85rem; font-weight: 600; }
+      .known-list { list-style: none; margin: 0; padding: 0; }
+      .known-item {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        flex-wrap: wrap;
+        padding: 0.6rem 0;
+        border-top: 1px solid var(--line);
+        font-size: 0.88rem;
+      }
+      .known-item-label { flex: 1; min-width: 12ch; }
+      .known-item-meta { font-size: 0.75rem; color: var(--muted); }
+
       @media (max-width: 640px) {
+        .known-form { grid-template-columns: 1fr; }
         .mod-actions { flex-direction: column; align-items: flex-start; }
         .mod-btns { width: 100%; }
         .mod-approve-btn, .mod-dismiss-btn { flex: 1; justify-content: center; }
