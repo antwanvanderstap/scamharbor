@@ -177,7 +177,6 @@ External MISP instance (or curl)
 |---|---|---|---|
 | 1 | SMTP not configured | Magic-link login unavailable; moderation blocked | Add Resend.com or IONOS SMTP in Supabase → Auth → Email Settings |
 | 2 | Moderation UI not built | Submitted reports remain in pending state indefinitely | Build moderator dashboard (requires auth first) |
-| 3 | Community feed uses static seed data | Live submissions not shown on index.html | Replace hardcoded `reports[]` in app.js with a Supabase query |
 | 4 | `enrich-iocs` edge function not deployed | IOC enrichment silently fails | Run: `npx supabase functions deploy enrich-iocs --project-ref fahdvfrhwgyymmzhrmay` |
 | 5 | `analyse-message` edge function not deployed | AI second opinion unavailable; rules-only result shown | Hardened and ready — follow AI_SETUP.md (secret, migration 007, deploy) |
 | 6 | No rate limiting on report submissions (AI checks are now rate-limited) | Spam risk | Add Supabase Edge Function middleware or Netlify rate-limit rules |

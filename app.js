@@ -25,101 +25,11 @@ const SUBMIT_CATEGORIES = [
   { name: 'Crypto giveaway scam',      slug: 'crypto-giveaway-scam' }
 ];
 
-// ── Static seed data (shown until live moderated reports exist in Supabase) ────
-let reports = [
-  {
-    title: "Instagram 'support' account asks for a verification code",
-    platform: "Instagram",
-    category: "Account takeover",
-    severity: "High risk",
-    confidence: "Moderator confirmed",
-    summary:
-      "A fake support profile DM'd users saying their account would be suspended unless they replied with a code sent to their phone.",
-    signals: ["Urgency", "Impersonation", "Credential theft"],
-    iocs: [
-      { type: "username", value: "@instagram.support.help" },
-      { type: "username", value: "@ig_security_team" }
-    ],
-    response:
-      "Never share a two-factor code. Go directly to the platform app, change your password, and report the account through the official support flow."
-  },
-  {
-    title: "TikTok creator outreach offering brand deals through Gmail",
-    platform: "TikTok",
-    category: "Fake business outreach",
-    severity: "Watch closely",
-    confidence: "Community confirmed",
-    summary:
-      "Messages promised paid collaborations but pushed recipients to open a fake contract link asking for login credentials and payment information.",
-    signals: ["Too good to be true", "Off-platform pressure", "Link manipulation"],
-    iocs: [
-      { type: "domain", value: "brandcollab-portal.com" },
-      { type: "email",  value: "partnerships@tiktok-brands.net" }
-    ],
-    response:
-      "Verify brand partnerships through official company domains and never log in through a link sent in a cold message."
-  },
-  {
-    title: "Facebook Marketplace buyer sends a fake payment screenshot",
-    platform: "Facebook",
-    category: "Payment fraud",
-    severity: "High risk",
-    confidence: "Community confirmed",
-    summary:
-      "Scammers claimed funds were pending and pressured sellers to ship items before the payment had actually cleared.",
-    signals: ["Proof screenshot only", "Pressure to move fast", "No verified payment"],
-    iocs: [],
-    response:
-      "Trust your payment platform, not screenshots. Do not ship or transfer anything until the money is visible in your account."
-  },
-  {
-    title: "Discord message claims a friend accidentally reported your account",
-    platform: "Discord",
-    category: "Support impersonation",
-    severity: "Watch closely",
-    confidence: "Unreviewed",
-    summary:
-      "Users were told to contact a fake staff member to avoid a ban, then pushed into handing over account details and backup email access.",
-    signals: ["Authority pressure", "Third-party contact", "Panic language"],
-    iocs: [
-      { type: "username", value: "Discord-Safety#0001" }
-    ],
-    response:
-      "Pause and verify in the app itself. Official account issues should appear in your real account settings or support center."
-  },
-  {
-    title: "Romance scam migrates from social app to encrypted chat",
-    platform: "Multiple",
-    category: "Relationship manipulation",
-    severity: "High risk",
-    confidence: "Moderator confirmed",
-    summary:
-      "The attacker built trust over time, then asked for emergency financial help and discouraged the victim from talking to family or friends.",
-    signals: ["Isolation", "Emotional leverage", "Money request"],
-    iocs: [],
-    response:
-      "Slow the conversation down, talk to someone you trust, and do not send money or identity documents to someone you have never verified offline."
-  },
-  {
-    title: "X giveaway post asks users to connect a wallet or pay a 'release fee'",
-    platform: "X",
-    category: "Crypto giveaway scam",
-    severity: "High risk",
-    confidence: "Community confirmed",
-    summary:
-      "The post used copied branding and fake urgency to promise prize claims while redirecting victims to wallet-draining pages.",
-    signals: ["Prize bait", "Brand impersonation", "Wallet request"],
-    iocs: [
-      { type: "url",    value: "https://elonmusk-giveaway.io/claim" },
-      { type: "domain", value: "elonmusk-giveaway.io" }
-    ],
-    response:
-      "Do not connect wallets or pay fees to claim rewards. Check the official account directly and assume surprise giveaways are unsafe until verified."
-  }
-];
+// ── Community feed: approved reports only, loaded from Supabase ───────────────
+let reports = [];
+let feedState = "loading"; // "loading" | "ready" | "error"
 
-// ── Live feed from Supabase (replaces seed data when moderated reports exist) ──
-async function loadLiveFeed() {
+async function fetchApprovedReports() {
   const { data, error } = await getDb()
     .from('reports')
     .select(`
@@ -133,9 +43,9 @@ async function loadLiveFeed() {
     .order('submitted_at', { ascending: false })
     .limit(30);
 
-  if (error || !data?.length) return;
+  if (error) throw error;
 
-  reports = data.map(r => ({
+  return (data ?? []).map(r => ({
     title:      r.title,
     platform:   r.platform ?? 'Unknown',
     category:   r.categories?.name ?? 'Other',
@@ -145,7 +55,16 @@ async function loadLiveFeed() {
     signals:    (r.signals ?? []).map(s => s.label),
     iocs:       (r.attributes ?? [])
   }));
+}
 
+async function loadLiveFeed() {
+  try {
+    reports = await fetchApprovedReports();
+    feedState = "ready";
+  } catch (err) {
+    console.error("Feed error:", err);
+    feedState = "error";
+  }
   renderFilters();
   renderReports();
 }
@@ -267,27 +186,6 @@ const responseSteps = [
   "Verify through the real platform or organization by opening the official app or website yourself.",
   "Secure the account if needed by changing passwords, reviewing recovery methods, and enabling two-factor authentication.",
   "Report the incident through the platform and, if there was financial loss, consider filing a report with your bank or local consumer protection resources."
-];
-
-const roadmapItems = [
-  {
-    step: "Phase 1",
-    title: "Public education hub",
-    text:
-      "Plain-language articles, a searchable scam feed, and short safety checklists people can understand without a cyber background."
-  },
-  {
-    step: "Phase 2",
-    title: "Community submissions",
-    text:
-      "Structured report intake with platform, screenshot, tactic, and impact fields, plus a review queue so unverified claims stay clearly labeled."
-  },
-  {
-    step: "Phase 3",
-    title: "Trust and moderation",
-    text:
-      "Moderator workflows, duplicate detection, data redaction, and a reputation model that rewards helpful reports without turning the app into callout culture."
-  }
 ];
 
 const scamSignals = [
@@ -803,22 +701,21 @@ const filterBar = document.getElementById("category-filters");
 const searchInput = document.getElementById("search-input");
 const patternGrid = document.getElementById("pattern-grid");
 const responseList = document.getElementById("response-steps");
-const roadmapGrid = document.getElementById("roadmap-grid");
 
-const categories = ["All", ...new Set(reports.map((report) => report.category))];
 let activeCategory = "All";
 let searchTerm = "";
 
 function renderFilters() {
+  const categories = ["All", ...new Set(reports.map((report) => report.category))];
   filterBar.innerHTML = categories
     .map(
       (category) => `
         <button
           class="chip ${category === activeCategory ? "active" : ""}"
           type="button"
-          data-category="${category}"
+          data-category="${escapeHtml(category)}"
         >
-          ${category}
+          ${escapeHtml(category)}
         </button>
       `
     )
@@ -847,16 +744,12 @@ function renderReports() {
   });
 
   if (!visibleReports.length) {
-    reportFeed.innerHTML = `
-      <article class="report-card">
-        <p class="eyebrow">No results</p>
-        <h3 class="report-title">No reports matched that filter.</h3>
-        <p class="report-text">
-          Try a different platform, tactic, or keyword. In a real version,
-          this would be a good place to suggest related safety articles.
-        </p>
-      </article>
-    `;
+    const message =
+      feedState === "loading" ? "Loading reports…"
+      : feedState === "error" ? "We couldn't load the reports. Please refresh the page to try again."
+      : !reports.length       ? "No reports have been published yet."
+      : "No reports match that filter. Try a different platform or keyword.";
+    reportFeed.innerHTML = `<p class="report-text">${message}</p>`;
     return;
   }
 
@@ -894,7 +787,7 @@ function renderReports() {
           <div class="ioc-list">
             ${visibleInds.map(i => `
               <span class="ioc-tag">
-                <span class="ioc-type">${iocTypeIcon[i.type] ?? '⚑'} ${i.type}</span>
+                <span class="ioc-type">${iocTypeIcon[i.type] ?? '⚑'} ${escapeHtml(i.type)}</span>
                 <code class="ioc-value">${escapeHtml(truncate(i.value, 40))}</code>
               </span>`).join('')}
             ${extraCount > 0 ? `<span class="ioc-more">+${extraCount} more</span>` : ''}
@@ -904,26 +797,19 @@ function renderReports() {
       return `
         <article class="report-card">
           <div class="report-top">
-            <span class="pill">${report.platform}</span>
-            <span class="badge ${badgeClass(report.severity, report.confidence)}">${report.confidence}</span>
+            <span class="pill">${escapeHtml(report.platform)}</span>
+            <span class="badge ${badgeClass(report.severity, report.confidence)}">${escapeHtml(report.confidence)}</span>
           </div>
           <div>
-            <p class="report-meta">${report.category}</p>
-            <h3 class="report-title">${report.title}</h3>
+            <p class="report-meta">${escapeHtml(report.category)}</p>
+            <h3 class="report-title">${escapeHtml(report.title)}</h3>
           </div>
           ${senderHTML}
           ${messageHTML}
           <div class="report-tags">
-            ${report.signals.map((signal) => `<span class="badge">${signal}</span>`).join("")}
+            ${report.signals.map((signal) => `<span class="badge">${escapeHtml(signal)}</span>`).join("")}
           </div>
           ${iocHTML}
-          ${report.response ? `
-          <div class="report-footer">
-            <div>
-              <strong>Recommended response</strong>
-              <span class="report-text">${report.response}</span>
-            </div>
-          </div>` : ''}
         </article>`;
     })
     .join("");
@@ -965,20 +851,6 @@ function renderResponseSteps() {
     .join("");
 }
 
-function renderRoadmap() {
-  roadmapGrid.innerHTML = roadmapItems
-    .map(
-      (item) => `
-        <article class="roadmap-card">
-          <p class="roadmap-step">${item.step}</p>
-          <h3>${item.title}</h3>
-          <p>${item.text}</p>
-        </article>
-      `
-    )
-    .join("");
-}
-
 filterBar.addEventListener("click", (event) => {
   const target = event.target;
 
@@ -997,7 +869,7 @@ searchInput.addEventListener("input", (event) => {
 });
 
 function escapeHtml(str) {
-  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
 function truncate(str, max) {
@@ -1008,5 +880,4 @@ renderFilters();
 renderReports();
 renderPatterns();
 renderResponseSteps();
-renderRoadmap();
 loadLiveFeed();

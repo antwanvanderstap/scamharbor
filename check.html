@@ -94,7 +94,7 @@
 
           <!-- Analyse button -->
           <div class="check-step hidden" id="step-action">
-            <p class="ai-privacy-note">Your message is checked in your browser first. If our pattern rules can't decide, we replace names, phone numbers, emails and codes with placeholders and send the rest to an AI service (Anthropic's Claude) for a second opinion. We don't store your message unless you choose to submit a report.</p>
+            <p class="ai-privacy-note">Your message is checked in your browser first. Links in it are looked up in URLhaus, a public list of dangerous websites. Unless our own rules already rate the message high risk, we also send it to an AI service (Anthropic's Claude) for a second opinion. Before that we replace the emails, phone numbers and codes we can recognize, and names in greetings like &ldquo;Hi Anna&rdquo;. Other names may remain, so remove anything you don't want to share. We don't store your message unless you choose to submit a report.</p>
             <button id="analyse-btn" class="button button-primary" type="button">Analyse message</button>
             <button id="clear-btn" class="button button-secondary hidden" type="button">Start over</button>
           </div>

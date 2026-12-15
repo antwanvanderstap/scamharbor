@@ -1331,11 +1331,11 @@ function renderResult(risk, signals, category, text, imageOnly, aiPending) {
       <div class="consent-block">
         <label class="consent-label">
           <input type="checkbox" id="share-community" />
-          <span>Share with the ScamHarbor community — published after moderator review, without your name or contact details</span>
+          <span>Publish this report on Scam Harbor after a moderator has reviewed it. The message text is shown as you entered it, so remove your own name, email and phone number first.</span>
         </label>
         <label class="consent-label">
           <input type="checkbox" id="share-misp" />
-          <span>Share anonymised indicators with MISP threat intelligence feeds — personal data removed before sharing</span>
+          <span>Share the message and the links, addresses and numbers in it with security teams, through our public MISP threat feed, after a moderator has reviewed it.</span>
         </label>
       </div>
       <button id="submit-report-btn" class="button button-primary" type="button">Submit report</button>
@@ -1399,8 +1399,8 @@ function renderResult(risk, signals, category, text, imageOnly, aiPending) {
           </div>
         </div>
         <div class="consent-block">
-          <label class="consent-label"><input type="checkbox" id="share-community" /><span>Share with the ScamHarbor community — published after moderator review</span></label>
-          <label class="consent-label"><input type="checkbox" id="share-misp" /><span>Share anonymised indicators with MISP threat intelligence feeds</span></label>
+          <label class="consent-label"><input type="checkbox" id="share-community" /><span>Publish this report on Scam Harbor after a moderator has reviewed it. The message text is shown as you entered it, so remove your own name, email and phone number first.</span></label>
+          <label class="consent-label"><input type="checkbox" id="share-misp" /><span>Share the message and the links, addresses and numbers in it with security teams, through our public MISP threat feed, after a moderator has reviewed it.</span></label>
         </div>
         <button id="submit-report-btn" class="button button-primary" type="button">Submit report</button>
         <div id="submit-status" aria-live="polite"></div>
