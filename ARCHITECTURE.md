@@ -39,7 +39,7 @@ The stack is intentionally minimal: a static front end hosted on Netlify, backed
 │  │  ├─ categories     — report taxonomy (seed data)            │   │
 │  │  ├─ profiles       — user profile (created on signup)       │   │
 │  │  ├─ reports        — community submissions                  │   │
-│  │  ├─ report_media   — screenshot metadata                    │   │
+│  │  ├─ report_media   — screenshot metadata (unused)           │   │
 │  │  ├─ attributes     — extracted IOCs per report              │   │
 │  │  └─ signals        — scam signal tags per report            │   │
 │  │                                                             │   │
@@ -54,7 +54,7 @@ The stack is intentionally minimal: a static front end hosted on Netlify, backed
 │                                                                     │
 │  ┌─────────────────────────────────────────────────────────────┐   │
 │  │  Storage                                                    │   │
-│  │  └─ screenshots bucket  (private, RLS-gated)                │   │
+│  │  └─ screenshots bucket  (private, unused, no policies)      │   │
 │  └─────────────────────────────────────────────────────────────┘   │
 │                                                                     │
 │  ┌─────────────────────────────────────────────────────────────┐   │
@@ -96,12 +96,15 @@ Browser
 ```
 Browser
   └─ User fills check form and clicks "Submit report"
-  └─ (optional) Screenshot → Supabase Storage (screenshots bucket)
   └─ getDb().rpc("submit_report", { ...fields })
        └─ submit_report() SECURITY DEFINER PostgreSQL function
+            ├─ Rate limit: 5 an hour per visitor, 200 a day in total
+            │    (moderators exempt; over the limit → HTTP 429, code PT429)
             ├─ INSERT INTO reports
             ├─ INSERT INTO signals  (one row per matched signal)
-            └─ Returns new report UUID
+            └─ Returns new report id
+  └─ INSERT INTO attributes (indicators; trigger allows 60 per report,
+       within 10 minutes of submission)
   └─ Success message shown; report awaits moderator review
 ```
 
@@ -150,13 +153,12 @@ External MISP instance (or curl)
 |---|---|
 | Database access | Row Level Security (RLS) on all tables |
 | Anonymous read | Only `confidence = moderator_confirmed` rows are publicly readable |
-| Anonymous write | Allowed only via `submit_report()` RPC (SECURITY DEFINER) to prevent post-insert SELECT bypass |
+| Anonymous write | Reports and signals only via `submit_report()` (SECURITY DEFINER); there are no INSERT policies on `reports`, `signals` or `report_media`, so the rate limit and the review step can't be skipped. Indicators can be added to a new, unreviewed report |
+| Rate limiting | Visitors are counted by a salted hash of their IP address (`private.visitor_hash()`), never the address itself. Limits are set at the top of `submit_report()` in migration 011 |
 | Moderator access | Authenticated role with additional RLS policies (mod_read_all, mod_update) |
-| File storage | Private bucket; access governed by RLS-gated signed URLs |
 | API key | Supabase anon key is public by design — safe because RLS enforces all access rules |
 | Consent | `share_community` and `share_misp` boolean flags stored per report; MISP feed only includes opt-in rows |
-| Screenshot privacy | Client-side warning displayed; file stays in browser until explicit submission |
-| PDF / screenshot reading | Text is extracted in the browser (pdf.js for PDFs, Tesseract.js OCR for screenshots and scanned pages). The file is not sent anywhere to be read; PDFs are never uploaded, only their text if a report is submitted |
+| PDF / screenshot reading | Text is extracted in the browser (pdf.js for PDFs, Tesseract.js OCR for screenshots and scanned pages). Files are never uploaded, only their text if a report is submitted |
 
 ---
 
@@ -182,4 +184,3 @@ External MISP instance (or curl)
 | 2 | Moderation UI not built | Submitted reports remain in pending state indefinitely | Build moderator dashboard (requires auth first) |
 | 4 | `enrich-iocs` edge function not deployed | IOC enrichment silently fails | Run: `npx supabase functions deploy enrich-iocs --project-ref fahdvfrhwgyymmzhrmay` |
 | 5 | `analyse-message` edge function not deployed | AI second opinion unavailable; rules-only result shown | Hardened and ready — follow AI_SETUP.md (secret, migration 007, deploy) |
-| 6 | No rate limiting on report submissions (AI checks are now rate-limited) | Spam risk | Add Supabase Edge Function middleware or Netlify rate-limit rules |

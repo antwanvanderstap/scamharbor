@@ -778,7 +778,7 @@ function renderSenderFields(type) {
 // ── Step 3: Content / file upload ─────────────────────────────────────────────
 function renderContentStep(type) {
   fileInput.accept = type.acceptFiles;
-  dropHint.textContent = type.fileHint + ' — stays in your browser, never uploaded until you submit';
+  dropHint.textContent = type.fileHint + ' — read in your browser, never uploaded';
 
   if (type.uploadGuide) {
     uploadGuide.classList.remove('hidden');
@@ -818,7 +818,7 @@ function fillMessage(text) {
   return true;
 }
 
-const IMAGE_TIP = 'If the screenshot shows phone numbers, names or email addresses of your own, consider cropping those out before submitting.';
+const IMAGE_TIP = 'The screenshot itself is never uploaded. If the text includes your own name, phone number or email address, take it out before submitting.';
 const NO_TEXT_NOTE = "We couldn't read any text from this file. Please copy the words of the message and paste them into the box below.";
 
 function loadFile(file) {
@@ -1500,25 +1500,23 @@ async function handleSubmit(messageText, detectedSignals) {
       if (attrError) { console.error('Indicator save error:', attrError); indicatorsFailed = true; }
     }
 
-    if (uploadedFile && uploadedFile.type.startsWith('image/')) {
-      const ext  = uploadedFile.name.split('.').pop();
-      const path = `${reportId}/${crypto.randomUUID()}.${ext}`;
-      const { error: uploadError } = await getDb().storage
-        .from('screenshots')
-        .upload(path, uploadedFile, { cacheControl: '3600', upsert: false });
-      if (uploadError) throw uploadError;
-      await getDb().from('report_media').insert({ report_id: reportId, storage_path: path });
-    }
-
     statusEl.innerHTML = `<p class="submit-success">Thank you — your report is in the moderation queue and will be reviewed before being published.${indicatorsFailed ? ' The links and addresses from the message could not be saved with it.' : ''}</p>`;
     submitBtn.textContent = 'Submitted';
 
   } catch (err) {
     console.error('Submit error:', err);
-    statusEl.innerHTML = `<p class="submit-error">Something went wrong. Please try again.</p>`;
+    statusEl.innerHTML = `<p class="submit-error">${submitErrorText(err)}</p>`;
     submitBtn.disabled = false;
     submitBtn.textContent = 'Submit report';
   }
+}
+
+// submit_report() refuses with PT429 when a limit is reached (migration 011)
+function submitErrorText(err) {
+  if (err?.code !== 'PT429') return 'Something went wrong. Please try again.';
+  return err.message === 'daily_limit'
+    ? 'Your report was not sent. We have received more reports today than we can review. Please try again tomorrow.'
+    : 'Your report was not sent. We have received several reports from your connection in the past hour. Please try again in an hour.';
 }
 
 // The sender typed in step 2 (or read from an uploaded email)
