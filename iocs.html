@@ -3,38 +3,40 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Scam Indicators | Scam Harbor</title>
+    <title>Scam indicators | Scam Harbor</title>
     <meta name="description" content="Links, domains, email addresses and phone numbers seen in community scam reports that a moderator has reviewed." />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="./fonts/hanken-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <div class="page-shell">
-      <header class="hero hero--compact">
-        <nav class="topbar">
-          <div class="brand">
-            <a href="./index.html" class="brand-link">
-              <span class="brand-mark">SH</span>
-              <div>
-                <p class="brand-name">Scam Harbor</p>
-                <p class="brand-tag">Community scam awareness</p>
-              </div>
-            </a>
-          </div>
-          <a class="nav-link" href="./index.html">← Back</a>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="./index.html">
+          <svg width="62" height="30" viewBox="0 0 62 30" aria-hidden="true"><path fill="#fff" stroke="#0d2a40" stroke-width="2" d="M1 1h28v28H1zM33 1h28v28H33z"/><path fill="#174a86" d="M7.5 7.5h15v15h-15z"/><path fill="#c5361b" d="M47 2h13v26H47z"/></svg>
+          <span>Scam Harbor</span>
+        </a>
+        <nav class="site-nav" aria-label="Main">
+          <a href="./check.html">Check a message</a>
+          <a href="./reports.html">Reported scams</a>
+          <a href="./guides.html">Scam guides</a>
+          <a href="./about.html">About</a>
+          <a class="nav-help" href="./help.html">I’ve been scammed</a>
         </nav>
+      </div>
+    </header>
 
-        <div class="check-hero">
-          <p class="eyebrow">Indicator list</p>
-          <h1 class="check-hero-title">Links, addresses and numbers seen in reported scams</h1>
-          <p class="hero-text">Every entry comes from a community report that a moderator reviewed and approved. Search the list to check something you received, or download it for your own tools.</p>
+    <main id="main">
+      <div class="page-head">
+        <div class="wrap">
+          <a class="back-link" href="./reports.html">Reported scams</a>
+          <h1>Links, addresses and numbers seen in reported scams</h1>
+          <p class="lede">Every entry comes from a report I read and approved. Search the list to check something you received, or download it for your own tools.</p>
         </div>
-      </header>
-
-      <main>
-        <section class="section">
+      </div>
+      <section class="band">
+        <div class="wrap">
           <div class="ioc-tools">
             <div class="chip-row" id="ioc-type-filters" role="group" aria-label="Filter by indicator type"></div>
             <label class="search">
@@ -78,10 +80,23 @@
             <p class="ioc-note">The full list is also available at these addresses, refreshed every few minutes. Add <code>&amp;type=url,domain,ip</code> to limit it to certain types.</p>
             <ul class="ioc-feed-urls" id="ioc-feed-urls"></ul>
           </div>
-        </section>
-      </main>
-    </div>
+        </div>
+      </section>
+    </main>
 
+    <footer class="site-footer">
+      <div class="wrap">
+        <p><strong>Scam Harbor</strong><br />Run by Antwan van der Stap. Free to use, no ads.</p>
+        <nav aria-label="Footer">
+          <a href="./about.html">About</a>
+          <a href="./about.html#contact">Contact</a>
+          <a href="./about.html#reviews">How reports are reviewed</a>
+          <a href="./privacy.html">Privacy</a>
+          <a href="./iocs.html">Indicator list and feed</a>
+          <a href="./help.html">I’ve been scammed</a>
+        </nav>
+      </div>
+    </footer>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
     <script src="./iocs.js"></script>
   </body>

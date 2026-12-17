@@ -3,145 +3,125 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Scam Harbor | Community Scam Awareness</title>
-    <meta
-      name="description"
-      content="Check suspicious messages, see scams other people have reported, and learn how common scams work."
-    />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap"
-      rel="stylesheet"
-    />
+    <title>Scam Harbor | Check a suspicious message</title>
+    <meta name="description" content="Paste a suspicious text, email or DM and see which warning signs it contains and what to do next. Free, in plain language." />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="./fonts/hanken-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="./styles.css" />
   </head>
-  <!-- Supabase JS client (anon key is safe to expose — RLS enforces access control) -->
   <body>
-    <div class="page-shell">
-      <header class="hero">
-        <nav class="topbar">
-          <div class="brand">
-            <span class="brand-mark">SH</span>
-            <div>
-              <p class="brand-name">Scam Harbor</p>
-              <p class="brand-tag">Community scam awareness</p>
-            </div>
-          </div>
-          <div class="topbar-links">
-            <a class="nav-link" href="./iocs.html">Scam indicators</a>
-            <a class="button button-primary nav-cta" href="./check.html">Check a message</a>
-          </div>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="./index.html">
+          <svg width="62" height="30" viewBox="0 0 62 30" aria-hidden="true"><path fill="#fff" stroke="#0d2a40" stroke-width="2" d="M1 1h28v28H1zM33 1h28v28H33z"/><path fill="#174a86" d="M7.5 7.5h15v15h-15z"/><path fill="#c5361b" d="M47 2h13v26H47z"/></svg>
+          <span>Scam Harbor</span>
+        </a>
+        <nav class="site-nav" aria-label="Main">
+          <a href="./check.html">Check a message</a>
+          <a href="./reports.html">Reported scams</a>
+          <a href="./guides.html">Scam guides</a>
+          <a href="./about.html">About</a>
+          <a class="nav-help" href="./help.html">I’ve been scammed</a>
         </nav>
+      </div>
+    </header>
 
-        <div class="hero-grid">
-          <section class="hero-copy">
-            <p class="eyebrow">Built for everyday people, not only analysts</p>
-            <h2>Share scam warnings before someone else gets pulled in.</h2>
-            <p class="hero-text">
-              Check a suspicious message, see what other people have received,
-              and learn how common scams work.
-            </p>
-            <div class="hero-actions">
-              <a class="button button-primary" href="#feed">See reported scams</a>
-              <a class="button button-secondary" href="#learn">Learn the Patterns</a>
-            </div>
-            <ul class="hero-points">
-              <li>Plain-language explanations instead of threat intel jargon</li>
-              <li>Reports are read by a moderator before they are published</li>
-              <li>Action steps for what to do next, not just what happened</li>
-            </ul>
-          </section>
-
-          <aside class="hero-panel">
-            <div class="signal-card">
-              <p class="signal-kicker">Common trick</p>
-              <h2>&ldquo;Send me the code&rdquo;</h2>
-              <p class="signal-meta">
-                Someone claiming to be platform support, or a friend, asks for
-                the verification code you just received. With that code they can
-                log in as you. Never share it, whoever asks.
-              </p>
-              <a class="pattern-learn-more" href="./patterns/one-time-codes.html">Read the guide →</a>
-            </div>
+    <main id="main">
+      <section class="home-hero">
+        <div class="wrap">
+          <div class="home-hero-main">
+            <h1>Got a strange message? Check it before you reply.</h1>
+            <p class="lede">Paste a text, email or DM. You’ll see which warning signs it contains and what to do next, in plain language.</p>
+            <form class="quick-check" id="quick-check">
+              <label for="quick-message">The message you received</label>
+              <!-- No name attribute: without JavaScript the text must not end up in the address bar -->
+              <textarea id="quick-message" class="message-textarea" rows="4" placeholder="Paste it here"></textarea>
+              <div class="quick-check-actions">
+                <button class="button button-primary" type="submit">Check this message</button>
+                <a href="./check.html">Use a screenshot or PDF</a>
+              </div>
+              <p class="small-print">We don’t store your message unless you choose to report it. <a href="./privacy.html">What happens to it</a></p>
+            </form>
+          </div>
+          <aside class="founder">
+            <img class="portrait" src="./images/antwan-wide.jpg" width="960" height="768" alt="Antwan van der Stap, who runs Scam Harbor" />
+            <p>Hi, I’m Antwan. I run Scam Harbor, and I read every report before it’s published.</p>
+            <a href="./about.html">Why I started this</a>
           </aside>
         </div>
-      </header>
+      </section>
 
-      <main>
-        <section class="section cta-section" id="check">
-          <div class="cta-card">
-            <div>
-              <p class="eyebrow">Message checker</p>
-              <h2>Got a suspicious message?</h2>
-              <p class="hero-text">Paste a suspicious text, email, or DM and get an instant scam risk assessment.</p>
-            </div>
-            <a class="button button-primary cta-button" href="./check.html">Check a message →</a>
+      <section class="band">
+        <div class="wrap">
+          <div class="section-heading">
+            <h2>Recently reported</h2>
+            <a href="./reports.html">See all reported scams</a>
           </div>
-        </section>
+          <div id="report-feed" class="report-grid" data-limit="3" aria-live="polite"><p class="report-text">Loading reports…</p></div>
+        </div>
+      </section>
 
-        <section class="section" id="feed">
-          <div class="section-heading feed-heading">
-            <div>
-              <p class="eyebrow">Community warning feed</p>
-              <h2>Recent scam signals</h2>
-            </div>
-            <div class="feed-tools">
-              <div class="chip-row" id="category-filters"></div>
-              <label class="search">
-                <span class="sr-only">Search reports</span>
-                <input
-                  id="search-input"
-                  type="search"
-                  placeholder="Search by platform, tactic, or keyword"
-                />
-              </label>
-            </div>
+      <section class="band band--tint">
+        <div class="wrap">
+          <h2>What happens to your message</h2>
+          <ol class="steps">
+            <li>
+              <h3>First, your own browser checks it</h3>
+              <p>It looks for known warning signs, such as pressure to act fast or a request for a code. Links are looked up in URLhaus, a public list of dangerous websites.</p>
+            </li>
+            <li>
+              <h3>If that isn’t enough, AI takes a look</h3>
+              <p>We replace the emails, phone numbers and codes we can recognize, then send the text to Anthropic’s Claude for a second opinion.</p>
+            </li>
+            <li>
+              <h3>You decide whether to report it</h3>
+              <p>If you do, I read it before anything appears on this site.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="band">
+        <div class="wrap">
+          <div class="section-heading">
+            <h2>Learn the tricks once</h2>
+            <a href="./guides.html">All nine guides</a>
           </div>
+          <ul class="guide-list">
+            <li><a href="./patterns/one-time-codes.html">Your one-time code is your front door key</a><span>Anyone who asks you to read it out is logging in as you.</span></li>
+            <li><a href="./patterns/caller-id-spoofing.html">Caller ID is trivially faked</a><span>Your bank’s number on the screen doesn’t mean your bank is calling.</span></li>
+            <li><a href="./patterns/domain-tricks.html">The real domain hides in plain sight</a><span>Why paypal.com.secure-verify.net has nothing to do with PayPal.</span></li>
+            <li><a href="./patterns/advance-fee-fraud.html">Pay to receive is always fraud</a><span>Real prizes, jobs and inheritances don’t have a release fee.</span></li>
+          </ul>
+        </div>
+      </section>
 
-          <div id="report-feed" class="report-grid" aria-live="polite"></div>
-        </section>
-
-        <section class="section learn-grid" id="learn">
-          <div class="section-heading stacked">
-            <p class="eyebrow">Education first</p>
-            <h2>Patterns people can learn in minutes</h2>
-            <p>
-              Scammers change names, logos and scripts, but the tricks
-              underneath stay the same. Learn those and you can spot a scam
-              you have never seen before.
-            </p>
+      <section class="help-band">
+        <div class="wrap">
+          <svg width="96" height="96" viewBox="0 0 96 96" role="img" aria-label="Signal flag U, which means: you are running into danger"><path fill="#fff" d="M0 0h96v96H0z"/><path fill="#c5361b" d="M0 0h48v48H0zM48 48h48v48H48z"/></svg>
+          <div>
+            <h2>Already clicked, paid or shared a code?</h2>
+            <p>It happens to careful people. Start with your bank, then work through the steps in order.</p>
           </div>
+          <a class="button button-secondary" href="./help.html">Show me what to do</a>
+        </div>
+      </section>
+    </main>
 
-          <div id="pattern-grid" class="pattern-grid"></div>
-        </section>
-
-        <section class="section response-section">
-          <div class="response-card">
-            <div class="section-heading stacked">
-              <p class="eyebrow">Response checklist</p>
-              <h2>What to do after a suspicious message</h2>
-            </div>
-            <ol id="response-steps" class="response-list"></ol>
-          </div>
-
-          <div class="trust-card" id="reporting">
-            <div class="section-heading stacked">
-              <p class="eyebrow">Reporting</p>
-              <h2>How we handle reports</h2>
-            </div>
-            <ul class="trust-list">
-              <li>Every report waits in a queue until a moderator has read it.</li>
-              <li>It only appears here if the person who sent it agreed to share it.</li>
-              <li>A listed link, address or number was seen in a scam message. That is not proof that its owner is a scammer.</li>
-              <li>Please don't contact or retaliate against anyone listed here.</li>
-              <li>Remove your own name, email and phone number before you send a report.</li>
-            </ul>
-          </div>
-        </section>
-      </main>
-    </div>
-
+    <footer class="site-footer">
+      <div class="wrap">
+        <p><strong>Scam Harbor</strong><br />Run by Antwan van der Stap. Free to use, no ads.</p>
+        <nav aria-label="Footer">
+          <a href="./about.html">About</a>
+          <a href="./about.html#contact">Contact</a>
+          <a href="./about.html#reviews">How reports are reviewed</a>
+          <a href="./privacy.html">Privacy</a>
+          <a href="./iocs.html">Indicator list and feed</a>
+          <a href="./help.html">I’ve been scammed</a>
+        </nav>
+      </div>
+    </footer>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
     <script src="./app.js"></script>
   </body>

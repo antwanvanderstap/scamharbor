@@ -15,7 +15,7 @@ const MESSAGE_TYPES = [
   {
     id:    'sms',
     label: 'Text / SMS',
-    icon:  '💬',
+    icon:  '<path d="M4 5h16v11H9l-5 4z"/>',
     senderLabel: 'Phone number the message came from',
     senderPlaceholder: '+1 555 000 1234',
     senderType: 'tel',
@@ -26,7 +26,7 @@ const MESSAGE_TYPES = [
   {
     id:    'email',
     label: 'Email',
-    icon:  '📧',
+    icon:  '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
     senderLabel: 'Email address it came from',
     senderPlaceholder: 'sender@example.com',
     senderType: 'email',
@@ -45,7 +45,7 @@ const MESSAGE_TYPES = [
   {
     id:    'dm',
     label: 'Social media DM',
-    icon:  '📱',
+    icon:  '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/>',
     senderLabel: 'Username or handle',
     senderPlaceholder: '@username',
     senderType: 'text',
@@ -57,7 +57,7 @@ const MESSAGE_TYPES = [
   {
     id:    'chat',
     label: 'WhatsApp / Telegram / Signal',
-    icon:  '🔒',
+    icon:  '<path d="M3 5h12v8H8l-5 4z"/><path d="M18 9h3v11l-4-3h-6v-1"/>',
     senderLabel: 'Phone number or username',
     senderPlaceholder: '+1 555 000 1234 or @username',
     senderType: 'text',
@@ -69,7 +69,7 @@ const MESSAGE_TYPES = [
   {
     id:    'dating',
     label: 'Dating app',
-    icon:  '💝',
+    icon:  '<path d="M12 20 4.5 12.5a4.6 4.6 0 0 1 6.5-6.5l1 1 1-1a4.6 4.6 0 0 1 6.5 6.5z"/>',
     senderLabel: 'Profile name',
     senderPlaceholder: 'Elena, Tony, etc.',
     senderType: 'text',
@@ -81,7 +81,7 @@ const MESSAGE_TYPES = [
   {
     id:    'other',
     label: 'Other',
-    icon:  '❓',
+    icon:  '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7"/><path d="M12 16.5v.1"/>',
     senderLabel: 'Where did this come from?',
     senderPlaceholder: 'e.g. phone call, voicemail, post, flyer…',
     senderType: 'text',
@@ -210,7 +210,7 @@ function bareDigitPhones(text) {
 }
 
 function extractIOCs(text) {
-  const urls    = [...new Set([...text.matchAll(/https?:\/\/[^\s<>"{}|\\^`[\]]+/gi)].map(m => m[0].replace(/[.,;:!?)]+$/, '')))];
+  const urls    = [...new Set([...text.matchAll(/https?:\/\/[^\s<>"{}|\\^`[\]]+/gi)].map(m => m[0].replace(/[.,;:!?)#]+$/, '')))];
   const emails  = [...new Set([...text.matchAll(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g)].map(m => m[0]))];
   const ips     = [...new Set([...text.matchAll(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g)].map(m => m[0]))];
   // North American layout, any international number written with a leading +,
@@ -238,7 +238,7 @@ async function enrichIOCs(iocs, resultEl) {
 
   const enrichSection = resultEl.querySelector('#ioc-enrich');
   if (!enrichSection) return;
-  enrichSection.innerHTML = `<p class="enrich-loading">Checking URLs against URLhaus threat database…</p>`;
+  enrichSection.innerHTML = `<p class="enrich-loading">Looking up the links in this message…</p>`;
 
   try {
     const { data, error } = await getDb().functions.invoke('enrich-iocs', {
@@ -253,14 +253,14 @@ async function enrichIOCs(iocs, resultEl) {
 
     if (!threats.length) {
       enrichSection.innerHTML = `
-        <p class="enrich-label">IOC enrichment — URLhaus</p>
-        <p class="enrich-clean">No matches found in URLhaus database for the URLs in this message.</p>`;
+        <p class="enrich-label">Link check</p>
+        <p class="enrich-clean">None of the links are on URLhaus's list of known dangerous websites. New scam sites appear every day, so this doesn't prove a link is safe.</p>`;
       return;
     }
 
     enrichSection.innerHTML = `
-      <p class="enrich-label">IOC enrichment — URLhaus</p>
-      <p class="enrich-warn">⚠ ${threats.length} indicator${threats.length > 1 ? 's' : ''} matched known threat database entries:</p>
+      <p class="enrich-label">Link check</p>
+      <p class="enrich-warn">${threats.length === 1 ? 'One link or website' : `${threats.length} links or websites`} in this message ${threats.length === 1 ? 'is' : 'are'} on URLhaus's list of dangerous websites:</p>
       <ul class="enrich-list">
         ${threats.map(t => `
           <li>
@@ -270,7 +270,7 @@ async function enrichIOCs(iocs, resultEl) {
           </li>`).join('')}
       </ul>`;
   } catch {
-    enrichSection.innerHTML = `<p class="enrich-clean">URLhaus enrichment unavailable — deploy the enrich-iocs edge function to enable this.</p>`;
+    enrichSection.innerHTML = `<p class="enrich-clean">We couldn't look up the links this time. Don't open them.</p>`;
   }
 }
 
@@ -616,6 +616,21 @@ function recipientsInPrintedHeader(raw) {
     .filter(a => a !== sender);
 }
 
+// Pasted text has no reliable headers, but a scam aimed at someone tends to
+// carry their address in the greeting ("Hello you@example.com,") or inside the
+// link, so the fake page can fill it in. Those are the reporter's, never an
+// indicator, and must not be stored or published.
+function recipientsInText(raw, senderValue = '') {
+  const text = String(raw ?? '');
+  const decode = (v) => { try { return decodeURIComponent(v); } catch { return v; } };
+  const greeted = [...text.matchAll(/\b(?:hi|hello|hey|dear|greetings|attention|attn)\b[\s,:!]{1,3}(\S+@\S+)/gi)].map(m => m[1]);
+  // Everything after the host: path, query string and fragment
+  const inLinks = [...text.matchAll(/https?:\/\/[^\s<>"\/?#]+([\/?#][^\s<>")\]]*)/gi)].map(m => decode(m[1]));
+  const sender = addressesIn(senderValue);
+  return [...new Set([...recipientsInPrintedHeader(text), ...[...greeted, ...inLinks].flatMap(addressesIn)])]
+    .filter(a => !sender.includes(a));
+}
+
 // Text from a PDF or screenshot arrives hard-wrapped at the width of the page.
 // Join each block back into one line so the pattern rules can match phrases
 // that were split across two lines, and drop the app's own labels.
@@ -654,7 +669,8 @@ let autoFilledText = '';  // what a file put in the message box, so the next fil
 // Replaces the reporter's own address wherever it appears, including inside links
 function hideOwnAddresses(text) {
   let out = String(text ?? '');
-  for (const addr of ownAddresses) {
+  const sender = document.getElementById('sender-value')?.value;
+  for (const addr of new Set([...ownAddresses, ...recipientsInText(out, sender)])) {
     for (const form of [addr, encodeURIComponent(addr)]) {
       out = out.replace(new RegExp(form.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '[recipient email]');
     }
@@ -688,11 +704,21 @@ const editBtn         = document.getElementById('edit-btn');
 const newCheckBtn     = document.getElementById('new-check-btn');
 
 // ── Step 1: Render type cards ─────────────────────────────────────────────────
+// Text typed into the homepage box is handed over in this tab's storage, never
+// in the address bar, and removed as soon as it has been read.
+const PREFILL_KEY = 'sh-prefill';
+let prefilledText = '';
+try {
+  prefilledText = sessionStorage.getItem(PREFILL_KEY) ?? '';
+  sessionStorage.removeItem(PREFILL_KEY);
+} catch { /* storage blocked: the visitor can paste it again */ }
+if (prefilledText) document.getElementById('prefill-note').classList.remove('hidden');
+
 const typeGrid = document.getElementById('type-grid');
 typeGrid.innerHTML = MESSAGE_TYPES.map(t => `
   <label class="type-card" data-type="${t.id}">
     <input type="radio" name="message-type" value="${t.id}" class="sr-only" />
-    <span class="type-icon" aria-hidden="true">${t.icon}</span>
+    <svg class="type-icon" viewBox="0 0 24 24" aria-hidden="true">${t.icon}</svg>
     <span class="type-name">${t.label}</span>
   </label>
 `).join('');
@@ -769,13 +795,13 @@ function renderContentStep(type) {
   }
 
   clearFile();
-  messageInput.value = '';
+  messageInput.value = prefilledText;
 }
 
 // ── File handling ─────────────────────────────────────────────────────────────
 function syncAnalyseBtn() {
   analyseBtn.disabled = readingFile || aiRunning;
-  analyseBtn.textContent = readingFile ? 'Reading file…' : 'Analyse message';
+  analyseBtn.textContent = readingFile ? 'Reading file…' : 'Check this message';
 }
 
 function setFileNote(message, warn = false) {
@@ -823,7 +849,7 @@ function loadFile(file) {
   } else {
     filePreviewImg.classList.add('hidden');
     filePreviewName.classList.remove('hidden');
-    filePreviewName.textContent = `📄 ${file.name}`;
+    filePreviewName.textContent = file.name;
   }
 
   if (isImage || isPdf) {
@@ -862,7 +888,7 @@ function loadFile(file) {
     } else {
       const filled = fillMessage(text);
       setFileNote((filled
-        ? `${source} read. The text is in the box below, ready to analyse.`
+        ? `${source} read. The text is in the box below, ready to check.`
         : `${source} read, but the box below already had your own text in it, so we left that alone.`)
         + (ownAddresses.length ? ' Your own email address has been replaced with [recipient email].' : ''));
     }
@@ -904,7 +930,7 @@ async function readVisualFile(file, isPdf, loadId) {
       notes.push(`We read the ${kind}, but the box below already had your own text in it, so we left that alone.`);
     } else if (isPdf) {
       const pages = result.readPages === 1 ? '1 page' : `${result.readPages} pages`;
-      notes.push(`PDF read (${pages}${result.readPages < result.totalPages ? ` of ${result.totalPages}` : ''}). The text is in the box below, ready to analyse.`);
+      notes.push(`PDF read (${pages}${result.readPages < result.totalPages ? ` of ${result.totalPages}` : ''}). The text is in the box below, ready to check.`);
       if (result.ocrPages) notes.push('Some of it was read from a scanned image, which can go wrong, so check it against the original.');
       if (result.ocrFailed) notes.push("Scanned pages were skipped because the text reader couldn't be loaded.");
       notes.push('The PDF itself is never uploaded, only the text if you choose to submit a report.');
@@ -1041,7 +1067,7 @@ async function analyseWithClaude(text, messageType) {
     text: redactForAi(text),
     messageType,
     platform: document.getElementById('sender-platform')?.value || null,
-    observables: observablesFor(text, senderValue)
+    observables: observablesFor(hideOwnAddresses(text), senderValue)
   };
 
   let key = null;
@@ -1138,6 +1164,8 @@ analyseBtn.addEventListener('click', async () => {
 });
 
 function startOver() {
+  prefilledText = '';
+  document.getElementById('prefill-note').classList.add('hidden');
   messageInput.value = '';
   clearFile();
   checkResult.innerHTML = '';
@@ -1351,12 +1379,12 @@ function renderResult(risk, signals, category, text, imageOnly, aiPending) {
     ${imageNote}
     ${category ? `<div class="result-row"><p class="result-row-label">Possible type</p><span class="pill">${category}</span></div>` : ''}
     <div class="result-row">
-      <p class="result-row-label">Pattern signals found</p>
+      <p class="result-row-label">Signs our own rules found</p>
       <div class="report-tags">${signalHTML}</div>
     </div>
     <div class="result-action">
       <strong>What to do next</strong>
-      <p>Stop responding. Do not click any links or share codes. Verify through the official platform or organisation directly. If money or personal data was already shared, contact your bank and report the incident.</p>
+      <p>Stop responding. Do not click any links or share codes. Verify through the official platform or organization directly. If money or personal data was already shared, contact your bank and report the incident.</p>
     </div>
     <div id="ioc-enrich" class="ioc-enrich"></div>
     ${checkedText ? `
@@ -1373,7 +1401,7 @@ function renderResult(risk, signals, category, text, imageOnly, aiPending) {
   `;
 
   if (text.trim()) {
-    const iocs = extractIOCs(text);
+    const iocs = extractIOCs(hideOwnAddresses(text));
     enrichIOCs(iocs, checkResult);
   }
 
@@ -1438,6 +1466,10 @@ async function handleSubmit(messageText, detectedSignals) {
 
   // The text was captured when the message was analysed; make sure the
   // reporter's own address is out of it before anything is stored.
+  // Addresses found in the message are remembered first, so the title is
+  // cleaned of them too.
+  const senderValue = document.getElementById('sender-value')?.value;
+  ownAddresses = [...new Set([...ownAddresses, ...recipientsInText(messageText, senderValue)])];
   messageText = hideOwnAddresses(messageText);
 
   submitBtn.disabled = true;
@@ -1448,7 +1480,7 @@ async function handleSubmit(messageText, detectedSignals) {
     const categoryId = await categoryIdFromSlug(categorySlug);
     const { data: reportId, error: rpcError } = await getDb()
       .rpc('submit_report', {
-        p_title:           title,
+        p_title:           hideOwnAddresses(title),
         p_message_text:    messageText || null,
         p_platform:        effectivePlatform,
         p_category_id:     categoryId,

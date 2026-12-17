@@ -19,12 +19,15 @@ The stack is intentionally minimal: a static front end hosted on Netlify, backed
                        ▼
 ┌─────────────────────────────────────────────────────────────────────┐
 │  Netlify  (static hosting)                                          │
-│  ├─ index.html      — community feed, education, report CTA         │
-│  ├─ check.html      — guided message-checker / submission form      │
-│  ├─ check.js        — client-side analysis, IOC extraction          │
-│  ├─ app.js          — feed loading, report display                  │
+│  ├─ index.html      — quick check box, latest reports, founder      │
+│  ├─ check.html / check.js — message checker and report form         │
+│  ├─ reports.html    — all approved reports (app.js, also on index)  │
+│  ├─ guides.html, patterns/ — the nine scam guides                   │
+│  ├─ help.html       — "I've been scammed" steps (US)                │
+│  ├─ about.html, privacy.html                                        │
 │  ├─ iocs.html / iocs.js — public list of approved indicators        │
-│  └─ styles.css                                                      │
+│  ├─ admin.html / admin.js — moderation queue                        │
+│  └─ styles.css, fonts/ (self-hosted)                                │
 └──────────────────────┬──────────────────────────────────────────────┘
                        │  Supabase JS SDK (browser)
                        ▼

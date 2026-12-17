@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Reported scams | Scam Harbor</title>
+    <meta name="description" content="Scam messages people have reported to Scam Harbor. Every one was read by a person before it was published." />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="./fonts/hanken-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="./index.html">
+          <svg width="62" height="30" viewBox="0 0 62 30" aria-hidden="true"><path fill="#fff" stroke="#0d2a40" stroke-width="2" d="M1 1h28v28H1zM33 1h28v28H33z"/><path fill="#174a86" d="M7.5 7.5h15v15h-15z"/><path fill="#c5361b" d="M47 2h13v26H47z"/></svg>
+          <span>Scam Harbor</span>
+        </a>
+        <nav class="site-nav" aria-label="Main">
+          <a href="./check.html">Check a message</a>
+          <a href="./reports.html" aria-current="page">Reported scams</a>
+          <a href="./guides.html">Scam guides</a>
+          <a href="./about.html">About</a>
+          <a class="nav-help" href="./help.html">I’ve been scammed</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <div class="page-head">
+        <div class="wrap">
+          <h1>Reported scams</h1>
+          <p class="lede">Messages people received and chose to share. I read every one before it’s published here.</p>
+        </div>
+      </div>
+
+      <section class="band">
+        <div class="wrap">
+          <div class="feed-tools">
+            <div class="chip-row" id="category-filters" role="group" aria-label="Filter by type of scam"></div>
+            <label class="search">
+              <span class="sr-only">Search reports</span>
+              <input id="search-input" type="search" placeholder="Search by platform or keyword" />
+            </label>
+          </div>
+          <div id="report-feed" class="report-grid" aria-live="polite"><p class="report-text">Loading reports…</p></div>
+          <p class="ioc-note">A link, address or number listed here was seen in a scam message. That isn’t proof its owner is a scammer, because real companies and phone numbers get impersonated. Please don’t contact or retaliate against anyone listed, and never visit the links. You can also <a href="./iocs.html">search or download the full indicator list</a>.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <p><strong>Scam Harbor</strong><br />Run by Antwan van der Stap. Free to use, no ads.</p>
+        <nav aria-label="Footer">
+          <a href="./about.html">About</a>
+          <a href="./about.html#contact">Contact</a>
+          <a href="./about.html#reviews">How reports are reviewed</a>
+          <a href="./privacy.html">Privacy</a>
+          <a href="./iocs.html">Indicator list and feed</a>
+          <a href="./help.html">I’ve been scammed</a>
+        </nav>
+      </div>
+    </footer>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>

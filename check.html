@@ -3,44 +3,48 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Check a Message | Scam Harbor</title>
+    <title>Check a message | Scam Harbor</title>
     <meta name="description" content="Answer a few questions about a suspicious message and find out if it looks like a scam." />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="./fonts/hanken-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <div class="page-shell">
-      <header class="hero hero--compact">
-        <nav class="topbar">
-          <div class="brand">
-            <a href="./index.html" class="brand-link">
-              <span class="brand-mark">SH</span>
-              <div>
-                <p class="brand-name">Scam Harbor</p>
-                <p class="brand-tag">Community scam awareness</p>
-              </div>
-            </a>
-          </div>
-          <a class="nav-link" href="./index.html">← Back</a>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="./index.html">
+          <svg width="62" height="30" viewBox="0 0 62 30" aria-hidden="true"><path fill="#fff" stroke="#0d2a40" stroke-width="2" d="M1 1h28v28H1zM33 1h28v28H33z"/><path fill="#174a86" d="M7.5 7.5h15v15h-15z"/><path fill="#c5361b" d="M47 2h13v26H47z"/></svg>
+          <span>Scam Harbor</span>
+        </a>
+        <nav class="site-nav" aria-label="Main">
+          <a href="./check.html" aria-current="page">Check a message</a>
+          <a href="./reports.html">Reported scams</a>
+          <a href="./guides.html">Scam guides</a>
+          <a href="./about.html">About</a>
+          <a class="nav-help" href="./help.html">I’ve been scammed</a>
         </nav>
+      </div>
+    </header>
 
-        <div class="check-hero">
-          <p class="eyebrow">Message checker</p>
-          <h1 class="check-hero-title">Got a suspicious message?</h1>
-          <p class="hero-text">Answer a few questions about what you received. The checker looks for common scam patterns and tells you what to do next.</p>
+    <main id="main">
+      <div class="check-hero">
+      <div class="page-head">
+        <div class="wrap">
+          <h1>Check a message</h1>
+          <p class="lede">Tell us what you received. We’ll look for common warning signs and show you what to do next.</p>
         </div>
-      </header>
+      </div>
+      </div>
 
-      <main>
-        <section class="section check-section">
-
+      <div class="wrap band">
+        <section class="check-section">
           <!-- The form. Hidden while a result is on screen. -->
           <div id="check-form" class="check-form">
 
           <!-- Step 1: Message type -->
           <div class="check-step" id="step-type">
+            <p id="prefill-note" class="prefill-note hidden" role="status">We’ve kept the message you pasted. Choose what kind of message it was.</p>
             <p class="step-label"><span class="step-num">1</span> What did you receive?</p>
             <div class="type-grid" id="type-grid"></div>
           </div>
@@ -81,7 +85,7 @@
 
             <p id="file-privacy-note" class="privacy-note" aria-live="polite"></p>
 
-            <label class="submit-label" style="margin-top:0.5rem">
+            <label class="submit-label">
               Paste the message text <span class="step-optional">(filled in for you when we can read an uploaded file)</span>
               <textarea
                 id="message-input"
@@ -94,8 +98,8 @@
 
           <!-- Analyse button -->
           <div class="check-step hidden" id="step-action">
-            <p class="ai-privacy-note">Your message is checked in your browser first. Links in it are looked up in URLhaus, a public list of dangerous websites. Unless our own rules already rate the message high risk, we also send it to an AI service (Anthropic's Claude) for a second opinion. Before that we replace the emails, phone numbers and codes we can recognize, and names in greetings like &ldquo;Hi Anna&rdquo;. Other names may remain, so remove anything you don't want to share. We don't store your message unless you choose to submit a report.</p>
-            <button id="analyse-btn" class="button button-primary" type="button">Analyse message</button>
+            <p class="ai-privacy-note">Your message is checked in your browser first. Links in it are looked up in URLhaus, a public list of dangerous websites. Unless our own rules already rate the message high risk, we also send it to an AI service (Anthropic's Claude) for a second opinion. Before that we replace the emails, phone numbers and codes we can recognize, and names in greetings like &ldquo;Hi Anna&rdquo;. Other names may remain, so remove anything you don't want to share. We don't store your message unless you choose to submit a report. <a href="./privacy.html">More about your data</a></p>
+            <button id="analyse-btn" class="button button-primary" type="button">Check this message</button>
             <button id="clear-btn" class="button button-secondary hidden" type="button">Start over</button>
           </div>
 
@@ -110,11 +114,23 @@
             <h2 id="result-heading" class="result-view-title" tabindex="-1">Your result</h2>
             <div id="check-result" class="checker-result" aria-live="polite"></div>
           </div>
-
         </section>
-      </main>
-    </div>
+      </div>
+    </main>
 
+    <footer class="site-footer">
+      <div class="wrap">
+        <p><strong>Scam Harbor</strong><br />Run by Antwan van der Stap. Free to use, no ads.</p>
+        <nav aria-label="Footer">
+          <a href="./about.html">About</a>
+          <a href="./about.html#contact">Contact</a>
+          <a href="./about.html#reviews">How reports are reviewed</a>
+          <a href="./privacy.html">Privacy</a>
+          <a href="./iocs.html">Indicator list and feed</a>
+          <a href="./help.html">I’ve been scammed</a>
+        </nav>
+      </div>
+    </footer>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
     <script src="./check.js"></script>
   </body>

@@ -4,9 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Moderation Queue | Scam Harbor</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./styles.css" />
     <style>
       /* ── Login gate ──────────────────────────────────────────────────────────── */
@@ -30,7 +28,7 @@
       }
       .queue-stat { display: flex; flex-direction: column; gap: 0.15rem; }
       .queue-stat-num {
-        font-family: "Space Grotesk", sans-serif;
+        font-family: var(--display);
         font-size: 2.2rem;
         font-weight: 700;
         line-height: 1;
@@ -82,13 +80,12 @@
       .mod-card {
         background: var(--paper);
         border: 1px solid var(--line);
-        border-radius: 20px;
+        border-radius: var(--radius);
         padding: 1.25rem 1.5rem;
         margin-bottom: 1rem;
         display: grid;
         gap: 0.9rem;
-        animation: riseIn 300ms ease both;
-      }
+              }
 
       .mod-card-header {
         display: flex;
@@ -173,7 +170,7 @@
         word-break: break-all;
       }
       .mod-ioc-context {
-        font-family: "IBM Plex Sans", sans-serif;
+        font-family: var(--body);
         font-size: 0.68rem;
         font-weight: 700;
         text-transform: uppercase;
@@ -290,29 +287,24 @@
     </style>
   </head>
   <body>
-    <div class="page-shell">
-      <header class="hero hero--compact">
-        <nav class="topbar">
-          <div class="brand">
-            <a href="./index.html" class="brand-link">
-              <span class="brand-mark">SH</span>
-              <div>
-                <p class="brand-name">Scam Harbor</p>
-                <p class="brand-tag">Moderation</p>
-              </div>
-            </a>
-          </div>
-          <div id="topbar-right"></div>
-        </nav>
-        <div class="check-hero">
-          <p class="eyebrow">Moderation queue</p>
-          <h1 class="check-hero-title">Review submitted reports</h1>
-          <p class="hero-text">Approve reports to publish them on the community feed, or dismiss reports that don't meet quality standards.</p>
-        </div>
-      </header>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="./index.html">
+          <svg width="62" height="30" viewBox="0 0 62 30" aria-hidden="true"><path fill="#fff" stroke="#0d2a40" stroke-width="2" d="M1 1h28v28H1zM33 1h28v28H33z"/><path fill="#174a86" d="M7.5 7.5h15v15h-15z"/><path fill="#c5361b" d="M47 2h13v26H47z"/></svg>
+          <span>Scam Harbor</span>
+        </a>
+        <div id="topbar-right"></div>
+      </div>
+    </header>
 
-      <main id="main-content"></main>
+    <div class="page-head">
+      <div class="wrap">
+        <h1>Review submitted reports</h1>
+        <p class="lede">Approve reports to publish them, or dismiss the ones that don't belong here.</p>
+      </div>
     </div>
+
+    <main id="main-content" class="wrap band"></main>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
     <script src="./admin.js"></script>

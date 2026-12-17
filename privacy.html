@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy | Scam Harbor</title>
+    <meta name="description" content="What Scam Harbor does with the messages you check, what is stored, and who else sees it." />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="./fonts/hanken-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="./index.html">
+          <svg width="62" height="30" viewBox="0 0 62 30" aria-hidden="true"><path fill="#fff" stroke="#0d2a40" stroke-width="2" d="M1 1h28v28H1zM33 1h28v28H33z"/><path fill="#174a86" d="M7.5 7.5h15v15h-15z"/><path fill="#c5361b" d="M47 2h13v26H47z"/></svg>
+          <span>Scam Harbor</span>
+        </a>
+        <nav class="site-nav" aria-label="Main">
+          <a href="./check.html">Check a message</a>
+          <a href="./reports.html">Reported scams</a>
+          <a href="./guides.html">Scam guides</a>
+          <a href="./about.html">About</a>
+          <a class="nav-help" href="./help.html">I’ve been scammed</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <div class="page-head">
+        <div class="wrap">
+          <h1>What happens to your data</h1>
+          <p class="lede">You don’t need an account, and checking a message doesn’t store it. Here is what happens at each step.</p>
+        </div>
+      </div>
+      <div class="wrap rows">
+          <section class="row" id="check">
+            <h2>When you check a message</h2>
+            <div>
+              <p>Your browser checks the text first. Three things can then leave your device:</p>
+              <ul>
+                <li><strong>Links</strong> are looked up in URLhaus, a public list of dangerous websites run by abuse.ch.</li>
+                <li><strong>Phone numbers, email addresses and links</strong> are compared with our own list of known scam senders. This happens only together with the AI check below.</li>
+                <li><strong>The text</strong> goes to Anthropic’s Claude, an AI service, unless our own rules already rate the message high risk. First we replace the emails, US-style phone numbers, card and Social Security numbers and codes we can recognize, and names in greetings such as “Hi Anna”. Other names may remain, so take out anything you don’t want to share.</li>
+              </ul>
+              <p>We don’t save the message. The AI’s answer stays in your browser tab until you close it.</p>
+            </div>
+          </section>
+          <section class="row" id="files">
+            <h2>When you use a screenshot or file</h2>
+            <div>
+              <p>Screenshots, PDFs and email files are read in your browser. A screenshot is uploaded only if you submit a report. PDFs and email files are never uploaded.</p>
+            </div>
+          </section>
+          <section class="row" id="reports">
+            <h2>When you submit a report</h2>
+            <div>
+              <p>We store the title, the message text, where you received it, the type of scam, the warning signs we found, and the links, addresses and numbers in it. If you added a screenshot, that is stored privately.</p>
+              <p>Once I approve a report, the text appears on this site, in our public threat feed for security teams, or both, depending on the boxes you ticked. We try to remove your own email address, but the rest is shown as you entered it. Please take out your own details first.</p>
+            </div>
+          </section>
+          <section class="row" id="technical">
+            <h2>Technical data</h2>
+            <div>
+              <p>To prevent abuse of the AI check, we keep a scrambled version (a hash) of your IP address with a counter. We don’t store the address itself.</p>
+              <p>The site has no ads, tracking cookies or analytics. Netlify and GitHub host the site, Supabase runs the database, and jsDelivr delivers some of the code. Like any web host, they receive your IP address when your browser loads something from them.</p>
+            </div>
+          </section>
+          <section class="row" id="remove">
+            <h2>Have something removed</h2>
+            <div>
+              <p>Is your information in a published report? Email <a href="mailto:antwanvanderstap@gmail.com">antwanvanderstap@gmail.com</a> with the title of the report, and I’ll take it out.</p>
+            </div>
+          </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <p><strong>Scam Harbor</strong><br />Run by Antwan van der Stap. Free to use, no ads.</p>
+        <nav aria-label="Footer">
+          <a href="./about.html">About</a>
+          <a href="./about.html#contact">Contact</a>
+          <a href="./about.html#reviews">How reports are reviewed</a>
+          <a href="./privacy.html">Privacy</a>
+          <a href="./iocs.html">Indicator list and feed</a>
+          <a href="./help.html">I’ve been scammed</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>
