@@ -29,7 +29,7 @@ Run these from the repo root. You need the Supabase CLI, run through `npx`.
    Or paste `supabase/migrations/007_ai_rate_limit.sql` into the Supabase SQL editor.
 4. **Deploy the functions.** Deploy `enrich-iocs` too, so the URLhaus check also comes online.
    ```sh
-   npx supabase functions deploy analyse-message --project-ref fahdvfrhwgyymmzhrmay
+   npx supabase functions deploy analyse-message --no-verify-jwt --project-ref fahdvfrhwgyymmzhrmay
    npx supabase functions deploy enrich-iocs --project-ref fahdvfrhwgyymmzhrmay
    ```
 5. **Push to GitHub.** Netlify redeploys the site with the updated `check.js`, `check.html` and `styles.css`.
@@ -53,6 +53,7 @@ Run these from the repo root. You need the Supabase CLI, run through `npx`.
 - **Code-level overrides.** The AI can only raise the banner's risk, never lower it.
 - **Escaped output.** All AI and URLhaus text is HTML-escaped before display, so a crafted message can't inject script through the AI's reply. This matters most for logged-in moderators.
 - **No content logging.** The function logs only error status codes. Visitor IPs are stored only as salted hashes in `ai_rate_limits`.
+- **Rate limit can't be dodged with a made-up address.** Visitors are counted by the address Supabase's proxy reports (`cf-connecting-ip`), not by the part of `x-forwarded-for` that the caller can fill in. An IPv6 network (/64) counts as one visitor.
 - **Generic errors.** API error details are no longer sent back to the browser.
 
 ## Fixed along the way

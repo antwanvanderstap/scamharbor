@@ -206,9 +206,28 @@ async function sha256Hex(s: string): Promise<string> {
   return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function clientIp(req: Request): string {
+/**
+ * The visitor's address, for the rate limit. cf-connecting-ip is set by
+ * Supabase's proxy. The first x-forwarded-for entry can be made up by the
+ * caller, so only the last one is used as a fallback. Same rules as
+ * private.visitor_hash() in migration 011.
+ */
+export function clientIp(req: Request): string {
   const fwd = req.headers.get('x-forwarded-for') ?? '';
-  return fwd.split(',')[0].trim() || req.headers.get('cf-connecting-ip') || 'unknown';
+  const ip = req.headers.get('cf-connecting-ip')?.trim() || fwd.split(',').pop()?.trim() || 'unknown';
+  return ip.includes(':') && !ip.includes('.') ? ipv6Network(ip) : ip;
+}
+
+/** First four groups (/64): one IPv6 connection usually has all of it to pick from. */
+function ipv6Network(ip: string): string {
+  const [head, tail] = ip.toLowerCase().split('::');
+  const groups = head ? head.split(':') : [];
+  if (tail !== undefined) {
+    const end = tail ? tail.split(':') : [];
+    while (groups.length + end.length < 8) groups.push('0');
+    groups.push(...end);
+  }
+  return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':') + '::/64';
 }
 
 // ── Rules ─────────────────────────────────────────────────────────────────────
