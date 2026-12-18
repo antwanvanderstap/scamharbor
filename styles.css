@@ -1,6 +1,8 @@
 /* Scam Harbor
-   Full-width bands, one 1120px column. Navy ink on white and pale sea-blue,
-   one red for actions. The logo is the signal flags S and H. */
+   Full-width bands, one 1120px column. The header, the home hero and the page
+   heads are navy with white type, like the covers in brand/. Everything below
+   them is navy ink on white and pale sea-blue. One red for actions.
+   The logo is the signal flags S and H. */
 
 @font-face {
   font-family: "Bricolage Grotesque";
@@ -44,6 +46,11 @@
   --muted: #476073;
   --line: #cfdce6;
   --line-strong: #6c8599;
+
+  /* On the navy surfaces */
+  --on-navy: #c9d9e8;
+  --on-navy-accent: #ffab98;
+  --navy-line: rgba(255, 255, 255, 0.16);
 
   --link: #174a86;
   --accent: #b93016;
@@ -115,10 +122,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   top: -80px;
   z-index: 10;
   padding: 0.7rem 1rem;
-  background: var(--ink);
-  color: #fff;
+  background: #fff;
+  color: var(--ink);
 }
-.skip-link:focus { top: 12px; color: #fff; }
+.skip-link:focus { top: 12px; color: var(--ink); }
 
 .sr-only {
   position: absolute;
@@ -133,9 +140,12 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 }
 
 /* ── Header and footer ─────────────────────────────────────────────────────── */
+/* The logo's navy outline is in the markup; on this background it disappears
+   and leaves the two flags, as on the navy covers. */
 .site-header {
-  background: var(--paper);
-  border-bottom: 1px solid var(--line);
+  --muted: var(--on-navy);
+  background: var(--ink);
+  border-bottom: 1px solid var(--navy-line);
 }
 .site-header .wrap {
   display: flex;
@@ -154,9 +164,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   font-family: var(--display);
   font-size: 1.35rem;
   font-weight: 700;
-  color: var(--ink);
+  color: #fff;
   text-decoration: none;
 }
+.brand:hover { color: #fff; }
 .brand svg { display: block; flex: none; }
 .site-nav {
   display: flex;
@@ -168,7 +179,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   align-items: center;
   min-height: 44px;
   font-weight: 600;
-  color: var(--ink);
+  color: #fff;
   text-decoration: none;
 }
 .site-nav a:hover,
@@ -177,7 +188,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   text-decoration-thickness: 2px;
   text-underline-offset: 0.4em;
 }
-.site-nav .nav-help { color: var(--accent); font-weight: 700; }
+.site-nav .nav-help { color: var(--on-navy-accent); font-weight: 700; }
 
 .site-footer {
   background: var(--ink);
@@ -200,14 +211,21 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   gap: 0.1rem 3rem;
 }
 .site-footer nav a { padding: 0.35rem 0; }
+.site-header :focus-visible,
+.page-head :focus-visible,
+.home-hero :focus-visible,
 .site-footer :focus-visible,
 .help-band :focus-visible { outline-color: #fff; }
 
 /* ── Page structure ────────────────────────────────────────────────────────── */
 .page-head {
-  background: var(--paper);
-  border-bottom: 1px solid var(--line);
+  background: var(--ink);
+  color: #fff;
 }
+.page-head a,
+.founder a { color: #fff; }
+.page-head a:hover,
+.founder a:hover { color: var(--on-navy); }
 .page-head .wrap {
   display: grid;
   gap: 1rem;
@@ -219,7 +237,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   max-width: 40em;
   font-size: 1.2rem;
   line-height: 1.5;
-  color: var(--muted);
+  color: var(--on-navy);
 }
 .back-link { font-weight: 600; }
 
@@ -323,7 +341,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .badge.high { background: var(--accent-soft); color: var(--accent-strong); }
 
 /* ── Home ──────────────────────────────────────────────────────────────────── */
-.home-hero { background: var(--paper); border-bottom: 1px solid var(--line); }
+.home-hero { background: var(--ink); color: #fff; }
 .home-hero .wrap {
   display: grid;
   grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr);
@@ -336,10 +354,11 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   display: grid;
   gap: 0.85rem;
   padding: 1.25rem;
-  border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--bg);
+  color: var(--ink);
 }
+.quick-check :focus-visible { outline-color: var(--link); }
 .quick-check label { font-weight: 700; }
 .quick-check-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; }
 .quick-check-actions a:not(.button) { font-weight: 600; padding: 0.6rem 0; }
@@ -725,6 +744,52 @@ body.showing-result .check-hero { display: none; }
 .cta-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.25rem 2.5rem; }
 .cta-card > div { display: grid; gap: 0.4rem; }
 
+/* ── Illustrated scenes in the guides (scene-player.js) ───────────────────── */
+.scene { max-width: 800px; margin: 0; }
+.scene-stage { position: relative; overflow: hidden; border-radius: var(--radius) var(--radius) 0 0; background: var(--tint); }
+/* Type is set on the svg, not on text: rules like ".scene-stage text" miss <use> copies */
+.scene-stage svg { display: block; width: 100%; height: auto; font-family: var(--body); font-weight: 700; }
+.scene .shot { display: none; }
+.scene .shot.is-on,
+.scene:not(.is-ready) .shot:first-of-type { display: inline; }
+.scene .camera { transform-origin: 480px 300px; }
+.scene [data-fx] { transform-box: fill-box; transform-origin: center; }
+.scene-start {
+  position: absolute;
+  left: 50%;
+  bottom: 7%;
+  transform: translateX(-50%);
+  gap: 0.7rem;
+  min-height: 56px;
+  white-space: nowrap;
+  box-shadow: 0 0 0 5px var(--paper);
+}
+.scene-caption {
+  display: grid;
+  align-content: center;
+  min-height: 6.4rem;
+  margin: 0;
+  padding: 0.9rem 1.4rem;
+  background: var(--ink);
+  color: #fff;
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.scene-speaker { color: #f6cf73; }
+.scene-progress { height: 5px; background: var(--line); }
+.scene-progress span { display: block; width: 0; height: 100%; background: var(--accent); }
+.scene-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding-top: 0.9rem; }
+.scene-controls .button[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+.scene-controls [data-scene-toggle] { min-width: 8.6rem; }
+.scene-count { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.scene:not(.is-ready) :is(.scene-start, .scene-caption, .scene-progress, .scene-controls),
+.scene [hidden] { display: none; }
+.scene-transcript { max-width: 800px; }
+.scene-transcript summary { min-height: 44px; padding-block: 0.5rem; font-weight: 700; color: var(--link); cursor: pointer; }
+.scene-transcript ol { display: grid; gap: 0.6rem; max-width: 42em; margin: 0.4rem 0 0; padding-left: 1.5rem; }
+
 /* ── Indicator list ────────────────────────────────────────────────────────── */
 .ioc-tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 340px); align-items: start; gap: 1rem 1.5rem; }
 .ioc-chip-count { margin-left: 0.2rem; font-variant-numeric: tabular-nums; }
@@ -765,6 +830,7 @@ body.showing-result .check-hero { display: none; }
   .submit-row { grid-template-columns: 1fr; }
   .result-risk-icon { width: 2.4rem; height: 2.4rem; font-size: 1.3rem; }
   .site-footer nav { gap: 0.1rem 1.75rem; }
+  .scene-caption { min-height: 8.4rem; padding: 0.9rem 1.1rem; font-size: 1.15rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

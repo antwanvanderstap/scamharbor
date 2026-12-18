@@ -23,6 +23,7 @@ The stack is intentionally minimal: a static front end hosted on Netlify, backed
 │  ├─ check.html / check.js — message checker and report form         │
 │  ├─ reports.html    — all approved reports (app.js, also on index)  │
 │  ├─ guides.html, patterns/ — the nine scam guides                   │
+│  ├─ scene-player.js — plays the illustrated scenes in guides        │
 │  ├─ help.html       — "I've been scammed" steps (US)                │
 │  ├─ about.html, privacy.html                                        │
 │  ├─ iocs.html / iocs.js — public list of approved indicators        │
