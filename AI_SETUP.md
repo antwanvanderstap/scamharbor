@@ -39,7 +39,7 @@ Run these from the repo root. You need the Supabase CLI, run through `npx`.
 | Secret | Default | Purpose |
 |---|---|---|
 | `ANTHROPIC_MODEL` | `claude-haiku-5-5` | Switch models without a code change |
-| `ALLOWED_ORIGINS` | scamharbor.netlify.app plus localhost ports | Sites allowed to call the function |
+| `ALLOWED_ORIGINS` | scamharbor.com, www.scamharbor.com, scamharbor.netlify.app plus localhost ports | Sites allowed to call the function |
 | `AI_PER_VISITOR_LIMIT` | `10` | AI checks per visitor per 10 minutes |
 | `AI_DAILY_LIMIT` | `2000` | AI checks per day across the whole site |
 | `RATE_LIMIT_SALT` | built-in | Salt for hashing visitor IPs. Set any random string. |

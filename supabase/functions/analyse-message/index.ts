@@ -26,6 +26,8 @@ const DAILY_LIMIT = Number(Deno.env.get('AI_DAILY_LIMIT') ?? 2000);          // 
 const ANTHROPIC_TIMEOUT_MS = 25_000;
 
 const DEFAULT_ORIGINS = [
+  'https://scamharbor.com',
+  'https://www.scamharbor.com',
   'https://scamharbor.netlify.app',
   'http://localhost:8888',
   'http://localhost:5500',
