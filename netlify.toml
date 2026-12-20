@@ -11,3 +11,16 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy        = "strict-origin-when-cross-origin"
     Permissions-Policy     = "camera=(), microphone=(), geolocation=()"
+
+# The site lives at scamharbor.com. Send visitors of the old Netlify address there.
+[[redirects]]
+  from   = "https://scamharbor.netlify.app/*"
+  to     = "https://scamharbor.com/:splat"
+  status = 301
+  force  = true
+
+[[redirects]]
+  from   = "http://scamharbor.netlify.app/*"
+  to     = "https://scamharbor.com/:splat"
+  status = 301
+  force  = true
