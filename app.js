@@ -37,6 +37,17 @@ const GUIDE_FOR_CATEGORY = {
 let reports = [];
 let feedState = 'loading'; // 'loading' | 'ready' | 'error'
 let activeCategory = 'All';
+let sortKey = 'ts';
+let sortDir = 'desc';
+
+const COLUMNS = [
+  { key: 'ts',       label: 'Date' },
+  { key: 'category', label: 'Type of scam' },
+  { key: 'platform', label: 'Seen on' },
+  { key: 'title',    label: 'What happened' },
+  { key: null,       label: 'Message' },
+  { key: null,       label: 'Seen in the message' }
+];
 
 async function fetchApprovedReports() {
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -52,6 +63,7 @@ async function fetchApprovedReports() {
     title:      r.title ?? '',
     platform:   PLATFORM_LABELS[r.platform] ?? r.platform ?? 'Unknown source',
     category:   r.categories?.name ?? 'Other',
+    ts:         new Date(r.submitted_at).getTime(),
     date:       new Date(r.submitted_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
     message:    r.message_text ?? '',
     indicators: r.attributes ?? []
@@ -103,10 +115,53 @@ function reportCard(report) {
     </article>`;
 }
 
+function sortReports(list) {
+  const dir = sortDir === 'asc' ? 1 : -1;
+  return [...list].sort((a, b) => {
+    const x = a[sortKey], y = b[sortKey];
+    const cmp = typeof x === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { sensitivity: 'base' });
+    return (cmp || b.ts - a.ts) * dir;
+  });
+}
+
+function reportRow(report) {
+  const guide = GUIDE_FOR_CATEGORY[report.category];
+  const message = !report.message ? '—'
+    : report.message.length <= PREVIEW_CHARS
+      ? `<span class="report-cell-msg">${escapeHtml(report.message)}</span>`
+      : `<span class="report-cell-msg">${escapeHtml(report.message.replace(/\s+/g, ' ').slice(0, PREVIEW_CHARS).replace(/\s\S*$/, ''))}…</span>
+         <details><summary>Show the full message</summary><span class="report-cell-msg">${escapeHtml(report.message)}</span></details>`;
+  const indicators = report.indicators.length
+    ? `<ul class="report-cell-iocs">${report.indicators.map(i => `<li>${escapeHtml(INDICATOR_LABELS[i.type] ?? i.type)}: <code class="ioc-value">${escapeHtml(i.value)}</code></li>`).join('')}</ul>`
+    : '—';
+  return `
+    <tr>
+      <td class="ioc-cell-date">${escapeHtml(report.date)}</td>
+      <td>${escapeHtml(report.category)}</td>
+      <td>${escapeHtml(report.platform)}</td>
+      <td class="report-cell-title">${escapeHtml(report.title)}${guide ? `<br /><a href="./patterns/${guide[0]}.html">Guide: ${guide[1]}</a>` : ''}</td>
+      <td class="report-cell-message">${message}</td>
+      <td>${indicators}</td>
+    </tr>`;
+}
+
+function reportTable(list) {
+  const head = COLUMNS.map(c => {
+    if (!c.key) return `<th scope="col">${c.label}</th>`;
+    const active = c.key === sortKey;
+    const arrow = active ? (sortDir === 'asc' ? '▲' : '▼') : '↕';
+    return `<th scope="col" aria-sort="${active ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}">
+      <button class="sort-btn" type="button" data-sort="${c.key}">${c.label} <span aria-hidden="true">${arrow}</span></button></th>`;
+  }).join('');
+  return `<div class="ioc-table-wrap"><table class="ioc-table report-table">
+    <thead><tr>${head}</tr></thead>
+    <tbody>${sortReports(list).map(reportRow).join('')}</tbody></table></div>`;
+}
+
 function renderReports() {
   const visible = reports.filter(matchesFilters);
   if (visible.length) {
-    reportFeed.innerHTML = visible.map(reportCard).join('');
+    reportFeed.innerHTML = filterBar ? reportTable(visible) : visible.map(reportCard).join('');
     return;
   }
   const message =
@@ -137,6 +192,15 @@ filterBar?.addEventListener('click', (e) => {
   renderReports();
 });
 searchInput?.addEventListener('input', renderReports);
+reportFeed.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-sort]');
+  if (!btn) return;
+  const key = btn.dataset.sort;
+  if (key === sortKey) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+  else { sortKey = key; sortDir = key === 'ts' ? 'desc' : 'asc'; }
+  renderReports();
+  reportFeed.querySelector(`[data-sort="${key}"]`)?.focus();
+});
 
 function escapeHtml(value) {
   return String(value ?? '')
