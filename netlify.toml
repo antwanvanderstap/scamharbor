@@ -24,3 +24,16 @@
   to     = "https://scamharbor.com/:splat"
   status = 301
   force  = true
+
+# Internal working files for the design team. They stay in the repo but are not served.
+[[redirects]]
+  from   = "/video-prompts/*"
+  to     = "/404.html"
+  status = 404
+  force  = true
+
+[[redirects]]
+  from   = "/video-prompts"
+  to     = "/404.html"
+  status = 404
+  force  = true
