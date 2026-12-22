@@ -147,6 +147,7 @@ const categoryGuess = [
 ];
 
 const SIGNAL_WEIGHTS = {
+  'Misrepresented attachment': 4,
   'Credential theft':          4,
   'Money request':             4,
   'Personal data request':     4,
@@ -366,10 +367,15 @@ function collectEmailText(raw, out, depth) {
     return;
   }
 
-  if (type !== 'text/plain' && type !== 'text/html') return;
-  if (/^attachment/i.test(header('Content-Disposition'))) return;
-
   const encoding = header('Content-Transfer-Encoding').toLowerCase();
+  const disposition = header('Content-Disposition');
+  const fileName = attachmentName(disposition, contentType);
+  const isAttachment = /^attachment/i.test(disposition) || !!fileName || !/^text\/(plain|html)$/.test(type);
+  if (isAttachment) {
+    if (out.attachments) out.attachments.push(describeAttachment(fileName, type, encoding, body));
+    return;
+  }
+
   const charset = param('charset');
   let text = encoding === 'base64' ? decodeBase64(body, charset)
            : encoding === 'quoted-printable' ? decodeQuotedPrintable(body, charset)
@@ -377,6 +383,147 @@ function collectEmailText(raw, out, depth) {
   if (type === 'text/html') text = htmlToText(text);
   text = text.trim();
   if (text) out[type === 'text/html' ? 'html' : 'plain'].push(text);
+}
+
+// ── Attachment checks ─────────────────────────────────────────────────────────
+// Scam emails often claim to attach a video, photo or invoice and attach
+// something else: a PDF made to look like a video player, a web page, a
+// zip. We compare what the email says with the name, the declared type and
+// the first bytes of the file itself, which the sender cannot disguise.
+
+const EXT_KINDS = {
+  video: ['mp4', 'mov', 'avi', 'mkv', 'webm', 'm4v', '3gp', 'wmv', 'flv', 'mpeg', 'mpg'],
+  image: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'bmp', 'tif', 'tiff'],
+  audio: ['mp3', 'm4a', 'wav', 'aac', 'ogg', 'opus', 'amr'],
+  pdf: ['pdf'],
+  office: ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'rtf', 'odt', 'docm', 'xlsm'],
+  archive: ['zip', 'rar', '7z', 'iso', 'img', 'gz', 'tar', 'cab'],
+  web: ['html', 'htm', 'xhtml', 'shtml', 'svg', 'mht', 'mhtml'],
+  program: ['exe', 'scr', 'bat', 'cmd', 'com', 'js', 'jse', 'vbs', 'vbe', 'wsf', 'lnk', 'jar', 'msi', 'ps1', 'hta', 'apk', 'dmg', 'pkg']
+};
+const MEDIA_KINDS = ['video', 'image', 'audio'];
+const KIND_LABEL = { video: 'a video', image: 'a photo', audio: 'an audio file', pdf: 'a PDF document', office: 'an Office document', archive: 'a compressed archive', web: 'a web page', program: 'a program or script', unknown: 'an unknown file type' };
+
+function kindFromExtension(name) {
+  const ext = (String(name).toLowerCase().match(/\.([a-z0-9]{1,5})$/) ?? [])[1];
+  return Object.keys(EXT_KINDS).find(k => EXT_KINDS[k].includes(ext)) ?? null;
+}
+
+function kindFromMime(mime) {
+  if (/^(video)\//.test(mime)) return 'video';
+  if (/^image\//.test(mime)) return 'image';
+  if (/^audio\//.test(mime)) return 'audio';
+  if (mime === 'application/pdf') return 'pdf';
+  if (/^text\/html|^image\/svg|xhtml/.test(mime)) return 'web';
+  if (/zip|rar|7z|x-tar|gzip|x-iso|x-msdownload|x-msdos|x-dosexec|x-sh|javascript|vnd.microsoft.portable-executable/.test(mime)) {
+    return /zip|rar|7z|tar|gzip|iso/.test(mime) ? 'archive' : 'program';
+  }
+  if (/msword|officedocument|ms-excel|ms-powerpoint|rtf|opendocument/.test(mime)) return 'office';
+  return null;
+}
+
+// What the file really is, from its first bytes
+function kindFromBytes(b) {
+  if (!b || b.length < 4) return null;
+  const ascii = (from, to) => String.fromCharCode(...b.slice(from, to));
+  if (ascii(0, 5) === '%PDF-') return 'pdf';
+  if (b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF) return 'image';
+  if (ascii(1, 4) === 'PNG' || ascii(0, 3) === 'GIF' || (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP')) return 'image';
+  if (ascii(4, 8) === 'ftyp') return /^(heic|heix|mif1|avif)/.test(ascii(8, 12)) ? 'image' : 'video';
+  if (ascii(0, 4) === 'RIFF' && /^(AVI |WAVE)/.test(ascii(8, 12))) return ascii(8, 12) === 'WAVE' ? 'audio' : 'video';
+  if (ascii(0, 3) === 'ID3' || (b[0] === 0xFF && (b[1] & 0xE0) === 0xE0)) return 'audio';
+  if (b[0] === 0x1A && b[1] === 0x45 && b[2] === 0xDF && b[3] === 0xA3) return 'video';   // mkv / webm
+  if (ascii(0, 2) === 'MZ') return 'program';
+  if (ascii(0, 4) === 'Rar!' || ascii(0, 4) === '7z\xBC\xAF') return 'archive';
+  if (ascii(0, 2) === 'PK') return 'archive';   // zip, and docx/xlsx too: treated as "document or archive" below
+  if (ascii(0, 4) === '\xD0\xCF\x11\xE0') return 'office';
+  const start = ascii(0, Math.min(b.length, 64)).trimStart().toLowerCase();
+  if (/^(<!doctype html|<html|<head|<body|<script|<svg|<\?xml)/.test(start)) return 'web';
+  return null;
+}
+
+function attachmentName(disposition, contentType) {
+  const star = (disposition + ';' + contentType).match(/(?:file)?name\*\s*=\s*[^']*'[^']*'([^;\s]+)/i);
+  if (star) { try { return decodeURIComponent(star[1]); } catch { /* fall through */ } }
+  const m = (disposition + ';' + contentType).match(/(?:file)?name\s*=\s*(?:"([^"]*)"|([^;\s]+))/i);
+  return m ? decodeHeaderValue(m[1] ?? m[2]) : '';
+}
+
+function describeAttachment(name, mime, encoding, body) {
+  let bytes = null;
+  if (encoding === 'base64') {
+    try {
+      const bin = atob(body.replace(/[^A-Za-z0-9+/]/g, '').slice(0, 2048));
+      bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+    } catch { /* unreadable: no byte check */ }
+  } else if (!encoding || encoding === '7bit' || encoding === '8bit') {
+    bytes = Uint8Array.from(body.slice(0, 2048), c => c.charCodeAt(0) & 0xFF);
+  }
+  // Links hidden inside a PDF's clickable areas: /URI(https://...)
+  let links = [];
+  if (encoding === 'base64' && kindFromBytes(bytes) === 'pdf') {
+    try {
+      const all = atob(body.replace(/[^A-Za-z0-9+/]/g, ''));
+      links = [...new Set([...all.matchAll(/\/URI\s*\(\s*(https?:\/\/[^)\s]{4,300})\s*\)/gi)].map(m => m[1]))].slice(0, 10);
+    } catch { /* ignore */ }
+  }
+  return { name, mime, extKind: kindFromExtension(name), mimeKind: kindFromMime(mime), realKind: kindFromBytes(bytes), links };
+}
+
+// "I have attached a video", "see the attached photo", "recording attached"
+function claimedMedia(text) {
+  const claims = new Set();
+  const media = '(video|mp4|mov|recording|recorded|footage|clip|photos?|pictures?|images?|screenshots?|voice (?:note|message)|audio)';
+  const rx = [
+    new RegExp(`\\b(?:attach(?:ed|ing|ment)?|enclosed|included|find|see|watch|view|open)\\b[^.\\n]{0,60}\\b${media}\\b`, 'gi'),
+    new RegExp(`\\b${media}\\b[^.\\n]{0,40}\\b(?:attached|enclosed|below|included)\\b`, 'gi')
+  ];
+  for (const r of rx) for (const m of text.matchAll(r)) {
+    const w = m.slice(1).find(Boolean)?.toLowerCase() ?? '';
+    claims.add(/photo|picture|image|screenshot/.test(w) ? 'image' : /audio|voice/.test(w) ? 'audio' : 'video');
+  }
+  return [...claims];
+}
+
+function checkAttachments(attachments, bodyText) {
+  const findings = [];
+  const names = (a) => a.name ? `"${a.name}"` : 'an unnamed attachment';
+  // A zip signature also covers docx/xlsx, so only call it a mismatch against media or PDF
+  const real = (a) => a.realKind === 'archive' && a.extKind === 'office' ? 'office' : a.realKind;
+
+  for (const a of attachments) {
+    const actual = real(a) ?? a.mimeKind ?? a.extKind;
+    if (a.extKind && a.realKind && real(a) !== a.extKind && !(a.extKind === 'archive' && real(a) === 'office')) {
+      findings.push(`${names(a)} is named like ${KIND_LABEL[a.extKind]} but the file is really ${KIND_LABEL[real(a)]}.`);
+    } else if (a.extKind && a.mimeKind && a.mimeKind !== a.extKind) {
+      findings.push(`${names(a)} is named like ${KIND_LABEL[a.extKind]} but the email labels it as ${KIND_LABEL[a.mimeKind]}.`);
+    } else if (a.name && MEDIA_KINDS.includes(a.extKind) === false && actual !== 'unknown' &&
+               /\b(video|vid|recorded?|recording|footage|clip|photo|pic|image|img|voice|screenshot|screen[ _-]?rec)/i.test(a.name.replace(/\.[a-z0-9]{1,5}$/i, '').replace(/[_.-]+/g, ' ')) &&
+               !MEDIA_KINDS.includes(actual)) {
+      findings.push(`${names(a)} is presented as a video or photo, but it is ${KIND_LABEL[actual] ?? 'not a media file'}. It will not play, and anything you click inside it is the scam.`);
+    }
+    if (/\.[a-z0-9]{2,4}\.(exe|scr|bat|cmd|com|js|jse|vbs|lnk|hta|html?|jar|msi|ps1)$/i.test(a.name)) {
+      findings.push(`${names(a)} has a double file extension, a common trick to hide what a file is.`);
+    } else if (actual === 'program') {
+      findings.push(`${names(a)} is a program or script. Never open one that arrived by email.`);
+    }
+    if (a.links.length) {
+      findings.push(`${names(a)} has hidden clickable links: ${a.links.join(', ')}`);
+    }
+  }
+
+  const claims = claimedMedia(bodyText || '');
+  if (claims.length) {
+    const have = attachments.map(a => real(a) ?? a.mimeKind ?? a.extKind);
+    if (!claims.some(c => have.includes(c))) {
+      const said = claims.map(c => KIND_LABEL[c]).join(' / ');
+      const f = (attachments.length
+        ? `The email says it includes ${said}, but the only attachment${attachments.length > 1 ? 's are' : ' is'} ${[...new Set(have.map(k => KIND_LABEL[k] ?? KIND_LABEL.unknown))].join(' and ')}.`
+        : /attach|enclosed/i.test(bodyText) ? `The email says it includes ${said}, but nothing is attached. Any "view it here" link is the scam.` : null);
+      if (f) findings.push(f);
+    }
+  }
+  return [...new Set(findings)];
 }
 
 const RECIPIENT_HEADERS = ['To', 'Cc', 'Bcc', 'Delivered-To', 'X-Original-To', 'X-Delivered-To', 'Envelope-To', 'X-Envelope-To', 'X-Apparently-To', 'X-Forwarded-To'];
@@ -395,20 +542,23 @@ function parseEml(content) {
   // never be stored or published as if it were an indicator.
   const recipients = [...new Set(RECIPIENT_HEADERS.flatMap(h => addressesIn(headerAll(h))))]
     .filter(a => a !== fromAddress && a !== replyTo);
-  const out = { plain: [], html: [] };
+  const out = { plain: [], html: [], attachments: [] };
   collectEmailText(raw, out, 0);
 
   // Many emails carry a near-empty plain part ("view this in a browser") next
   // to the real HTML body, so only prefer plain text when it has substance.
   const plain = out.plain.join('\n\n');
   const html  = out.html.join('\n\n');
+  const chosenBody = plain.length >= 40 || plain.length >= html.length ? plain : html;
   return {
+    attachmentFindings: checkAttachments(out.attachments, chosenBody),
+    attachmentLinks: out.attachments.flatMap(a => a.links),
     from,
     fromAddress,
     replyTo: replyTo && replyTo !== fromAddress ? replyTo : '',
     recipients,
     subject: decodeHeaderValue(header('Subject')),
-    body:    plain.length >= 40 || plain.length >= html.length ? plain : html
+    body:    chosenBody
   };
 }
 
@@ -1139,6 +1289,14 @@ analyseBtn.addEventListener('click', async () => {
     ? { risk: 'inconclusive', signals: [], category: null, score: 0 }
     : analyseMessage(text);
 
+  // Attachments that are not what the email says they are
+  const attachmentFindings = parsedEmlData?.attachmentFindings ?? [];
+  if (attachmentFindings.length) {
+    regexResult.signals = [...regexResult.signals, 'Misrepresented attachment'];
+    regexResult.score += SIGNAL_WEIGHTS['Misrepresented attachment'];
+    regexResult.risk = regexResult.score >= 6 ? 'high' : 'medium';
+  }
+
   // Ask the AI only when the local rules can't call it high risk on their own
   const askAi = !imageOnly && shouldAskAi(regexResult, text);
 
@@ -1371,12 +1529,21 @@ function renderResult(risk, signals, category, text, imageOnly, aiPending) {
     </div>`;
 
   const checkedText = hideOwnAddresses(text).trim();
+  const attachmentNote = parsedEmlData?.attachmentFindings?.length ? `
+    <div class="result-row result-row--prompt">
+      <p class="result-row-label">Attachment is not what it claims to be</p>
+      <ul class="result-summary" style="margin:0;padding-left:1.2rem">
+        ${parsedEmlData.attachmentFindings.map(f => `<li>${escapeHtml(f)}</li>`).join('')}
+      </ul>
+      <p class="result-summary" style="margin:0.5rem 0 0">Do not open the attachment or click anything inside it.</p>
+    </div>` : '';
 
   checkResult.innerHTML = `
     <div class="result-risk ${RISK_CLASSES[shown]}" data-risk="${risk}"${shown === 'pending' ? ' data-pending="1"' : ''}>${bannerInnerHTML(shown, 'Quick assessment')}
     </div>
     <div id="ai-analysis" class="ai-analysis"></div>
     ${imageNote}
+    ${attachmentNote}
     ${category ? `<div class="result-row"><p class="result-row-label">Possible type</p><span class="pill">${category}</span></div>` : ''}
     <div class="result-row">
       <p class="result-row-label">Signs our own rules found</p>
@@ -1539,6 +1706,7 @@ function indicatorRows(messageText) {
     ...iocs.phones.map(value  => ({ type: 'phone',  value, context: 'auto-extracted' })),
     ...iocs.ips.map(value     => ({ type: 'ip',     value, context: 'auto-extracted' }))
   ];
+  for (const value of parsedEmlData?.attachmentLinks ?? []) candidates.push({ type: 'url', value, context: 'attachment-link' });
   if (parsedEmlData?.replyTo) candidates.unshift({ type: 'email', value: parsedEmlData.replyTo, context: 'reply-to' });
   const sender = senderIndicator();
   if (sender) candidates.unshift({ ...sender, context: 'sender' });
