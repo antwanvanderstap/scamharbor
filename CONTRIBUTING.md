@@ -4,7 +4,7 @@ The site is plain HTML, CSS and JavaScript. There is nothing to build or install
 
 ## Preview
 
-The working copy lives on the Ubuntu server in `~/sites/scamharbor`.
+Log in with `ssh jhonig@192.168.1.2`. The shared working copy is `/srv/sites/scamharbor`.
 Open **http://192.168.1.2:8081** on the home network. Save a file, then refresh the browser.
 
 ## Which files control what
@@ -20,7 +20,7 @@ the preview uses the real database.
 
 ## Saving your work
 
-    cd ~/sites/scamharbor
+    cd /srv/sites/scamharbor
     git checkout -b design        # first time only
     git add -A
     git commit -m "Describe what you changed"
