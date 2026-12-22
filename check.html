@@ -42,28 +42,13 @@
           <!-- The form. Hidden while a result is on screen. -->
           <div id="check-form" class="check-form">
 
-          <!-- Step 1: Message type -->
-          <div class="check-step" id="step-type">
-            <p id="prefill-note" class="prefill-note hidden" role="status">We’ve kept the message you pasted. Choose what kind of message it was.</p>
-            <p class="step-label"><span class="step-num">1</span> What did you receive?</p>
-            <div class="type-grid" id="type-grid"></div>
-          </div>
-
-          <!-- Step 2: Sender details (revealed after type selection) -->
-          <div class="check-step hidden" id="step-sender">
-            <p class="step-label"><span class="step-num">2</span> Who sent it?</p>
-            <div id="sender-fields" class="sender-fields"></div>
-          </div>
-
-          <!-- Step 3: Message content (revealed after type selection) -->
-          <div class="check-step hidden" id="step-content">
-            <p class="step-label"><span class="step-num">3</span> The message</p>
-
-            <div id="upload-guide" class="upload-guide hidden"></div>
+          <!-- Step 1: The message itself. Upload first; pasting is the fallback. -->
+          <div class="check-step" id="step-content">
+            <p class="step-label"><span class="step-num">1</span> Add the message</p>
 
             <div
               id="drop-zone"
-              class="drop-zone"
+              class="drop-zone drop-zone--primary"
               role="button"
               tabindex="0"
               aria-label="Upload a file — click or drag and drop here"
@@ -74,7 +59,7 @@
                   <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
                 </div>
                 <p class="drop-label">Drop a file here, or <span class="drop-link">browse</span></p>
-                <p class="drop-hint" id="drop-hint">Screenshot or PDF — read in your browser, never uploaded</p>
+                <p class="drop-hint" id="drop-hint">Email (.eml or .html), screenshot (JPG, PNG, WEBP) or PDF — read in your browser, never uploaded</p>
               </div>
               <div id="file-preview-wrap" class="image-preview-wrap hidden">
                 <img id="file-preview-img" class="image-preview" alt="Uploaded file preview" />
@@ -83,10 +68,14 @@
               </div>
             </div>
 
+            <div id="upload-guide" class="upload-guide hidden"></div>
+
             <p id="file-privacy-note" class="privacy-note" aria-live="polite"></p>
 
+            <p id="prefill-note" class="prefill-note hidden" role="status">We’ve kept the message you pasted on the home page.</p>
+
             <label class="submit-label">
-              Paste the message text <span class="step-optional">(filled in for you when we can read an uploaded file)</span>
+              Or paste the message text <span class="step-optional">(filled in for you when we can read an uploaded file)</span>
               <textarea
                 id="message-input"
                 class="message-textarea"
@@ -96,8 +85,20 @@
             </label>
           </div>
 
+          <!-- Step 2: Message type (optional; chosen for you when a file makes it obvious) -->
+          <div class="check-step" id="step-type">
+            <p class="step-label"><span class="step-num">2</span> What kind of message was it? <span class="step-optional">(optional)</span></p>
+            <div class="type-grid" id="type-grid"></div>
+          </div>
+
+          <!-- Step 3: Sender details (filled in from an uploaded email where possible) -->
+          <div class="check-step" id="step-sender">
+            <p class="step-label"><span class="step-num">3</span> Who sent it? <span class="step-optional">(optional)</span></p>
+            <div id="sender-fields" class="sender-fields"></div>
+          </div>
+
           <!-- Analyse button -->
-          <div class="check-step hidden" id="step-action">
+          <div class="check-step" id="step-action">
             <p class="ai-privacy-note">Your message is checked in your browser first. Links in it are looked up in URLhaus, a public list of dangerous websites. Unless our own rules already rate the message high risk, we also send it to an AI service (Anthropic's Claude) for a second opinion. Before that we replace the emails, phone numbers and codes we can recognize, and names in greetings like &ldquo;Hi Anna&rdquo;. Other names may remain, so remove anything you don't want to share. We don't store your message unless you choose to submit a report. <a href="./privacy.html">More about your data</a></p>
             <button id="analyse-btn" class="button button-primary" type="button">Check this message</button>
             <button id="clear-btn" class="button button-secondary hidden" type="button">Start over</button>

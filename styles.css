@@ -531,6 +531,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 }
 .drop-zone:hover,
 .drop-zone.drag-over { border-color: var(--link); background: var(--bubble); }
+.drop-zone--primary { min-height: 190px; border-width: 2.5px; }
+.upload-guide summary { cursor: pointer; }
+.upload-guide details[open] summary { margin-bottom: 0.5rem; }
 .drop-zone.has-image { border-style: solid; border-color: var(--line); min-height: 0; }
 .drop-zone-inner {
   display: grid;

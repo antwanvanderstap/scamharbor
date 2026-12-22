@@ -873,23 +873,37 @@ typeGrid.innerHTML = MESSAGE_TYPES.map(t => `
   </label>
 `).join('');
 
+// Shown until a type is chosen: any sender, any kind of message
+const ANY_TYPE = {
+  id: null,
+  senderLabel: 'Who it came from',
+  senderPlaceholder: 'Email address, phone number or username',
+  senderType: 'text'
+};
+
+// Choosing a type never touches the message or the uploaded file; it only
+// changes which sender fields are offered. Anything already typed is kept.
+function selectType(type, { scroll = false } = {}) {
+  selectedType = type;
+  typeGrid.querySelectorAll('.type-card').forEach(c => c.classList.remove('selected'));
+  typeGrid.querySelectorAll('input[type="radio"]').forEach(r => { r.checked = !!type && r.value === type.id; });
+  if (type) typeGrid.querySelector(`[data-type="${type.id}"]`).classList.add('selected');
+  renderSenderFields(type ?? ANY_TYPE);
+  if (scroll) stepSender.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
 typeGrid.addEventListener('change', (e) => {
   const type = MESSAGE_TYPES.find(t => t.id === e.target.value);
-  if (!type) return;
-  selectedType = type;
-
-  // Highlight selected card
-  typeGrid.querySelectorAll('.type-card').forEach(c => c.classList.remove('selected'));
-  typeGrid.querySelector(`[data-type="${type.id}"]`).classList.add('selected');
-
-  renderSenderFields(type);
-  renderContentStep(type);
-  [stepSender, stepContent, stepAction].forEach(s => s.classList.remove('hidden'));
-  stepSender.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  if (type) selectType(type, { scroll: true });
 });
 
 // ── Step 2: Sender fields ─────────────────────────────────────────────────────
 function renderSenderFields(type) {
+  const kept = {
+    platform: document.getElementById('sender-platform')?.value ?? '',
+    value:    document.getElementById('sender-value')?.value ?? '',
+    subject:  document.getElementById('sender-subject')?.value ?? ''
+  };
   let html = '';
 
   if (type.platformSelect) {
@@ -923,30 +937,27 @@ function renderSenderFields(type) {
   }
 
   senderFields.innerHTML = html;
+  const restore = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
+  restore('sender-platform', kept.platform);
+  restore('sender-value', kept.value);
+  restore('sender-subject', kept.subject);
 }
 
-// ── Step 3: Content / file upload ─────────────────────────────────────────────
-function renderContentStep(type) {
-  fileInput.accept = type.acceptFiles;
-  dropHint.textContent = type.fileHint + ' — read in your browser, never uploaded';
-
-  if (type.uploadGuide) {
-    uploadGuide.classList.remove('hidden');
-    uploadGuide.innerHTML = `
-      <p class="upload-guide-title">${type.uploadGuide.title}</p>
-      <ul class="upload-guide-list">
-        ${type.uploadGuide.steps.map(s => `
-          <li><strong>${s.app}:</strong> ${s.instruction}</li>
-        `).join('')}
-      </ul>
-    `;
-  } else {
-    uploadGuide.classList.add('hidden');
-  }
-
-  clearFile();
-  messageInput.value = prefilledText;
-}
+// ── Step 1: Content / file upload ─────────────────────────────────────────────
+// One drop zone takes every kind of file. The export guide for emails sits
+// under it, because a real email is the hardest thing to get hold of.
+fileInput.accept = 'image/*,application/pdf,.pdf,.eml,.html,.htm';
+const emailGuide = MESSAGE_TYPES.find(t => t.id === 'email').uploadGuide;
+uploadGuide.classList.remove('hidden');
+uploadGuide.innerHTML = `
+  <details>
+    <summary class="upload-guide-title">${emailGuide.title}</summary>
+    <ul class="upload-guide-list">
+      ${emailGuide.steps.map(st => `<li><strong>${st.app}:</strong> ${st.instruction}</li>`).join('')}
+    </ul>
+  </details>`;
+messageInput.value = prefilledText;
+renderSenderFields(ANY_TYPE);
 
 // ── File handling ─────────────────────────────────────────────────────────────
 function syncAnalyseBtn() {
@@ -1013,6 +1024,7 @@ function loadFile(file) {
     const content = e.target.result;
     let text = '';
     let source = 'File';
+    if (isEml || isHtml) { if (!selectedType) selectType(MESSAGE_TYPES.find(t => t.id === 'email')); }
     if (isEml) {
       parsedEmlData = parseEml(content);
       ownAddresses  = parsedEmlData.recipients;
@@ -1256,8 +1268,7 @@ function showFormView() {
   checkForm.classList.remove('hidden');
   document.body.classList.remove('showing-result');
   // Back to the message itself when there is one to edit
-  if (stepContent.classList.contains('hidden')) window.scrollTo({ top: 0, behavior: 'instant' });
-  else stepContent.scrollIntoView({ behavior: 'instant', block: 'start' });
+  stepContent.scrollIntoView({ behavior: 'instant', block: 'start' });
 }
 
 function leaveResultView() {
@@ -1328,11 +1339,8 @@ function startOver() {
   clearFile();
   checkResult.innerHTML = '';
   clearBtn.classList.add('hidden');
-  // Reset type selection
-  selectedType = null;
-  typeGrid.querySelectorAll('.type-card').forEach(c => c.classList.remove('selected'));
-  typeGrid.querySelectorAll('input[type="radio"]').forEach(r => r.checked = false);
-  [stepSender, stepContent, stepAction].forEach(s => s.classList.add('hidden'));
+  senderFields.querySelectorAll('input, select').forEach(el => { el.value = ''; });
+  selectType(null);
   leaveResultView();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
