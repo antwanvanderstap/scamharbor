@@ -22,6 +22,8 @@ const filterBar   = document.getElementById('category-filters'); // reports.html
 const searchInput = document.getElementById('search-input');     // reports.html only
 const feedLimit   = Number(reportFeed.dataset.limit) || 60;
 const PREVIEW_CHARS = 150;
+const IOC_PREVIEW_COUNT = 2;
+const IOC_PREVIEW_CHARS = 36;
 
 const PLATFORM_LABELS = { SMS: 'Text message', 'Text / SMS': 'Text message' };
 const INDICATOR_LABELS = { url: 'Link', domain: 'Website', email: 'Email', ip: 'IP address', phone: 'Phone', username: 'Username' };
@@ -100,9 +102,15 @@ function reportRow(report) {
       ? `<span class="report-cell-msg">${escapeHtml(report.message)}</span>`
       : `<span class="report-cell-msg">${escapeHtml(report.message.replace(/\s+/g, ' ').slice(0, PREVIEW_CHARS).replace(/\s\S*$/, ''))}…</span>
          <details><summary>Show the full message</summary><span class="report-cell-msg">${escapeHtml(report.message)}</span></details>`;
-  const indicators = report.indicators.length
-    ? `<ul class="report-cell-iocs">${report.indicators.map(i => `<li>${escapeHtml(INDICATOR_LABELS[i.type] ?? i.type)}: <code class="ioc-value">${escapeHtml(i.value)}</code></li>`).join('')}</ul>`
-    : '—';
+  const iocItem = (i, max) => {
+    const label = INDICATOR_LABELS[i.type] ?? i.type;
+    const shown = max && i.value.length > max ? `${i.value.slice(0, max)}…` : i.value;
+    return `<li>${escapeHtml(label)}: <code class="ioc-value" title="${escapeHtml(i.value)}">${escapeHtml(shown)}</code></li>`;
+  };
+  const all = report.indicators;
+  const indicators = !all.length ? '—' : `
+    <ul class="report-cell-iocs">${all.slice(0, IOC_PREVIEW_COUNT).map(i => iocItem(i, IOC_PREVIEW_CHARS)).join('')}</ul>
+    ${all.length > IOC_PREVIEW_COUNT || all.some(i => i.value.length > IOC_PREVIEW_CHARS) ? `<details><summary>Show full details${all.length > IOC_PREVIEW_COUNT ? ` (${all.length})` : ''}</summary><ul class="report-cell-iocs">${all.map(i => iocItem(i, 0)).join('')}</ul></details>` : ''}`;
   return `
     <tr>
       <td class="ioc-cell-date">${escapeHtml(report.date)}</td>
