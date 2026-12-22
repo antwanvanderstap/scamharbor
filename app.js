@@ -84,37 +84,6 @@ function matchesFilters(report) {
     .join(' ').toLowerCase().includes(query);
 }
 
-function messageHTML(message) {
-  if (!message) return '';
-  if (message.length <= PREVIEW_CHARS) return `<p class="report-bubble">${escapeHtml(message)}</p>`;
-  // One paragraph, cut at a word
-  const short = message.replace(/\s+/g, ' ').slice(0, PREVIEW_CHARS).replace(/\s\S*$/, '');
-  const preview = `<p class="report-bubble">${escapeHtml(short)}…</p>`;
-  return filterBar
-    ? `${preview}<details><summary>Show the full message</summary><p class="report-bubble">${escapeHtml(message)}</p></details>`
-    : preview;
-}
-
-function reportCard(report) {
-  const guide = GUIDE_FOR_CATEGORY[report.category];
-  const indicators = filterBar && report.indicators.length ? `
-      <div class="report-iocs">
-        <p class="ioc-label">Seen in this message</p>
-        <ul>${report.indicators.map(i => `<li>${escapeHtml(INDICATOR_LABELS[i.type] ?? i.type)}: <code class="ioc-value">${escapeHtml(i.value)}</code></li>`).join('')}</ul>
-      </div>` : '';
-  return `
-    <article class="report-card">
-      <p class="report-meta">${escapeHtml(report.platform)}, ${escapeHtml(report.date)}</p>
-      ${messageHTML(report.message)}
-      <div>
-        <h3 class="report-title">${escapeHtml(report.title)}</h3>
-        <p class="report-meta">${escapeHtml(report.category)}</p>
-      </div>
-      ${indicators}
-      ${guide ? `<p class="report-more">Guide: <a href="./patterns/${guide[0]}.html">${guide[1]}</a></p>` : ''}
-    </article>`;
-}
-
 function sortReports(list) {
   const dir = sortDir === 'asc' ? 1 : -1;
   return [...list].sort((a, b) => {
@@ -161,7 +130,7 @@ function reportTable(list) {
 function renderReports() {
   const visible = reports.filter(matchesFilters);
   if (visible.length) {
-    reportFeed.innerHTML = filterBar ? reportTable(visible) : visible.map(reportCard).join('');
+    reportFeed.innerHTML = reportTable(visible);
     return;
   }
   const message =
