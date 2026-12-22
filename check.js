@@ -147,7 +147,7 @@ const categoryGuess = [
 ];
 
 const SIGNAL_WEIGHTS = {
-  'Misrepresented attachment': 4,
+  'Misrepresented attachment': 6,
   'Credential theft':          4,
   'Money request':             4,
   'Personal data request':     4,
