@@ -215,7 +215,29 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .page-head :focus-visible,
 .home-hero :focus-visible,
 .site-footer :focus-visible,
+.help-strip :focus-visible,
 .help-band :focus-visible { outline-color: #fff; }
+
+/* ── Help strip ────────────────────────────────────────────────────────────── */
+/* Under the header on every public page except help.html, which it links to. */
+.help-strip { background: var(--link); color: #fff; }
+.help-strip .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 2rem;
+  padding-block: 0.5rem;
+}
+.help-strip p { margin: 0; line-height: 1.45; }
+.help-strip a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  color: #fff;
+}
+.help-strip a:hover { color: var(--on-navy); }
 
 /* ── Page structure ────────────────────────────────────────────────────────── */
 .page-head {
