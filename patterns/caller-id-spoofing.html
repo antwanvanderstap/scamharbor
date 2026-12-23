@@ -37,6 +37,161 @@
       </div>
 
       <div class="wrap guide">
+        <section class="section" aria-labelledby="watch-heading">
+          <h2 id="watch-heading">Watch how it happens</h2>
+          <figure class="scene" data-scene aria-label="Illustrated scene: the call that shows the bank’s number">
+            <div class="scene-stage">
+              <svg viewBox="0 0 960 600" aria-hidden="true" fill="#0d2a40">
+                <defs>
+                  <g id="hero">
+                    <path fill="#9aa7b0" d="M-62 20C-76-86 76-86 62 20Z"/>
+                    <path fill="#0b6369" d="M-135 420C-135 180-95 112 0 112S135 180 135 420Z"/>
+                    <path fill="#cf9670" d="M-24 50H24V112A24 20 0 0 1-24 112Z"/>
+                    <rect x="-54" y="-58" width="108" height="124" rx="54" fill="#e8b48f"/>
+                    <path fill="#9aa7b0" d="M-58-4C-66-78 66-78 58-4C44-24 30-34 0-34S-44-24-58-4Z"/>
+                    <circle cx="-20" cy="8" r="5.5"/><circle cx="20" cy="8" r="5.5"/>
+                  </g>
+                  <g id="arm-to-ear">
+                    <path fill="none" stroke="#094f54" stroke-width="50" stroke-linecap="round" stroke-linejoin="round" d="M104 206L184 280L108 106"/>
+                    <rect x="60" y="-42" width="26" height="112" rx="8" transform="rotate(8 73 14)"/>
+                    <circle cx="88" cy="48" r="25" fill="#e8b48f"/>
+                  </g>
+                  <g id="worried" fill="none" stroke="#0d2a40" stroke-width="5" stroke-linecap="round"><path d="M-32-7L-13-14M32-7L13-14M-11 39Q0 30 11 39"/></g>
+                  <g id="calm" fill="none" stroke="#0d2a40" stroke-width="5" stroke-linecap="round"><path d="M-31-10Q-21-17-12-11M31-10Q21-17 12-11M-16 33Q0 47 16 33"/></g>
+                  <g id="bank"><path d="M0-38L42-12V-4H-42V-12ZM-34 2H-22V26H-34ZM-6 2H6V26H-6ZM22 2H34V26H22ZM-42 30H42V40H-42Z"/></g>
+                  <g id="handset" fill="none" stroke="#fff" stroke-linecap="round"><path stroke-width="13" d="M-25 8C-22-14 22-14 25 8"/><path stroke-width="20" d="M-25 7V11M25 7V11"/></g>
+                  <g id="phone">
+                    <rect x="250" y="46" width="460" height="640" rx="52"/>
+                    <rect x="266" y="62" width="428" height="620" rx="38" fill="#fff"/>
+                  </g>
+                  <g id="room">
+                    <path fill="#dfeaf2" d="M-40-40H1000V640H-40Z"/>
+                    <rect x="60" y="56" width="180" height="150" rx="8" fill="#fff"/><path fill="#7fb3b0" d="M76 190V150L120 106L158 150L184 124L224 166V190Z"/><circle cx="194" cy="96" r="14" fill="#f6cf73"/>
+                    <path fill="#b9cedd" d="M-40 500H1000V640H-40Z"/>
+                  </g>
+                  <g id="caller">
+                    <path fill="#5b7c95" d="M-160 260C-160 150-90 112 0 112S160 150 160 260Z"/>
+                    <rect x="-22" y="70" width="44" height="60" rx="18" fill="#86a3b8"/>
+                    <rect x="-52" y="2" width="104" height="108" rx="52" fill="#0a2133"/>
+                    <path fill="none" stroke="#c9d8e3" stroke-width="9" d="M-56 60C-62-24 62-24 56 60"/>
+                    <rect x="-70" y="40" width="24" height="46" rx="11" fill="#c9d8e3"/><rect x="46" y="40" width="24" height="46" rx="11" fill="#c9d8e3"/>
+                  </g>
+                </defs>
+
+                <g class="shot" data-seconds="5" data-caption="Sam’s phone rings. The screen shows the bank’s own number."><g class="camera">
+                  <path fill="#b9cedd" d="M-40-40H1000V640H-40Z"/>
+                  <g data-fx="buzz" data-in="0.2">
+                  <use href="#phone"/>
+                  <circle cx="480" cy="172" r="66" fill="#dfeaf2"/><use href="#bank" transform="translate(480 170)" fill="#174a86"/><text x="480" y="300" font-size="60" text-anchor="middle">Your Bank</text>
+                  <text x="480" y="352" font-size="42" text-anchor="middle">1-800-555-0199</text>
+                  <text x="480" y="396" font-size="32" text-anchor="middle" fill="#476073">Incoming call</text>
+                  <circle cx="370" cy="490" r="52" fill="#b93016"/><use href="#handset" transform="translate(370 490)"/>
+                  <circle cx="590" cy="490" r="52" fill="#0b6369"/><use href="#handset" transform="translate(590 490) rotate(-135)"/>
+                  </g>
+                </g></g>
+
+                <g class="shot" data-seconds="7" data-caption="What Sam can’t see: it isn’t the bank. A caller can make your phone show any number."><g class="camera">
+                  <path fill="#16384f" d="M-40-40H1000V640H-40Z"/>
+                  <g transform="translate(210 300)"><g transform="scale(1.3)"><use href="#caller"/></g></g>
+                  <rect x="400" y="90" width="510" height="380" rx="22" fill="#081c2c"/>
+                  <rect x="418" y="108" width="474" height="344" rx="8" fill="#fff"/>
+                  <text x="448" y="172" font-size="38">Number to show</text>
+                  <rect x="448" y="196" width="414" height="84" rx="10" fill="#fdf1cf" stroke="#b93016" stroke-width="5"/>
+                  <g data-fx="fade" data-in="1"><text x="655" y="254" font-size="50" text-anchor="middle">1-800-555-0199</text></g>
+                  <g data-fx="pop" data-in="2.4"><rect x="448" y="316" width="414" height="92" rx="46" fill="#b93016"/><text x="655" y="377" font-size="44" text-anchor="middle" fill="#fff">Call Sam</text></g>
+                </g></g>
+
+                <g class="shot" data-seconds="7" data-speaker="Caller" data-caption="“Someone is stealing from your account! Move your money to a safe account.”"><g class="camera">
+                  <use href="#room"/>
+                  <g transform="translate(340 250)"><use href="#hero"/><use href="#worried"/><use href="#arm-to-ear"/></g>
+                  <g data-fx="pop" data-in="0.5"><path fill="#b93016" d="M588 206H888A24 24 0 0 1 912 230V376A24 24 0 0 1 888 400H588A24 24 0 0 1 564 376V318L484 284L564 270V230A24 24 0 0 1 588 206Z"/><text x="738" y="290" font-size="50" text-anchor="middle" fill="#fff">Move your</text><text x="738" y="352" font-size="50" text-anchor="middle" fill="#fff">money now!</text></g>
+                </g></g>
+
+                <g class="shot" data-seconds="5" data-speaker="Caller" data-caption="“Don’t hang up. Stay on the line with me.”"><g class="camera">
+                  <use href="#room"/>
+                  <g transform="translate(340 250)"><use href="#hero"/><use href="#worried"/><use href="#arm-to-ear"/></g>
+                  <g data-fx="pop" data-in="0.5"><path fill="#b93016" d="M588 206H888A24 24 0 0 1 912 230V376A24 24 0 0 1 888 400H588A24 24 0 0 1 564 376V318L484 284L564 270V230A24 24 0 0 1 588 206Z"/><text x="738" y="290" font-size="50" text-anchor="middle" fill="#fff">Stay on</text><text x="738" y="352" font-size="50" text-anchor="middle" fill="#fff">the line!</text></g>
+                </g></g>
+
+                <g class="shot" data-seconds="7" data-caption="Stop there. Staying on the line keeps Sam from calling the real bank."><g class="camera">
+                  <path fill="#f3f7fa" d="M-40-40H1000V640H-40Z"/>
+                  <g transform="translate(200 240) scale(0.95)"><use href="#hero"/><use href="#worried"/><use href="#arm-to-ear"/></g>
+                  <path stroke="#b93016" stroke-width="12" stroke-linecap="round" d="M400 220L650 150"/>
+                  <rect x="660" y="36" width="260" height="210" rx="20" fill="#16384f"/>
+                  <g transform="translate(790 66)"><g transform="scale(.69)"><use href="#caller"/></g></g>
+                  <path stroke="#6c8599" stroke-width="10" stroke-linecap="round" stroke-dasharray="4 24" d="M400 350L650 430"/>
+                  <rect x="660" y="330" width="260" height="210" rx="20" fill="#e0f1f0"/>
+                  <use href="#bank" transform="translate(790 405) scale(1.4)" fill="#0b6369"/>
+                  <text x="790" y="514" font-size="36" text-anchor="middle">Real bank</text>
+                  <g data-fx="pop" data-in="1.2"><g transform="translate(525 390)"><circle r="50" fill="#fff"/><path fill="none" stroke="#b93016" stroke-width="16" stroke-linecap="round" d="M-26-26L26 26M26-26L-26 26"/></g></g>
+                </g></g>
+
+                <g class="shot" data-seconds="6.5" data-caption="And there is no safe account. The money would go to the caller."><g class="camera">
+                  <path fill="#16384f" d="M-40-40H1000V640H-40Z"/>
+                  <g transform="translate(720 130)"><g transform="scale(1.5)"><use href="#caller"/></g></g>
+                  <rect x="480" y="515" width="480" height="125" rx="0" fill="#5b7c95"/>
+                  <rect x="500" y="360" width="440" height="280" rx="18" fill="#fff"/>
+                  <rect x="500" y="360" width="440" height="20" rx="8" fill="#b93016"/>
+                  <text x="720" y="456" font-size="50" text-anchor="middle">“Safe account”</text>
+                  <g data-fx="fade" data-in="1.8"><text x="720" y="520" font-size="38" text-anchor="middle" fill="#9a2410">belongs to the caller</text></g>
+                  <g data-fx="fly" data-in="0.4" data-dur="0.9" data-offset="-300,40"><circle cx="430" cy="420" r="44" fill="#f6cf73" stroke="#7a5200" stroke-width="6"/><text x="430" y="437" font-size="48" text-anchor="middle" fill="#7a5200">$</text></g>
+                  <g data-fx="fly" data-in="0.9" data-dur="0.9" data-offset="-300,40"><circle cx="320" cy="380" r="44" fill="#f6cf73" stroke="#7a5200" stroke-width="6"/><text x="320" y="397" font-size="48" text-anchor="middle" fill="#7a5200">$</text></g>
+                  <g data-fx="fly" data-in="1.4" data-dur="0.9" data-offset="-300,40"><circle cx="210" cy="420" r="44" fill="#f6cf73" stroke="#7a5200" stroke-width="6"/><text x="210" y="437" font-size="48" text-anchor="middle" fill="#7a5200">$</text></g>
+                </g></g>
+
+                <g class="shot" data-seconds="5.5" data-caption="So Sam hangs up, and waits a few minutes."><g class="camera">
+                  <path fill="#e0f1f0" d="M-40-40H1000V640H-40Z"/>
+                  <g transform="translate(-190 0)">
+                  <use href="#phone"/>
+                  <circle cx="480" cy="172" r="66" fill="#dfeaf2"/><use href="#bank" transform="translate(480 170)" fill="#174a86"/><text x="480" y="300" font-size="60" text-anchor="middle">Your Bank</text>
+                  <g data-fx="fade" data-in="0.8"><text x="480" y="362" font-size="42" text-anchor="middle" fill="#9a2410">Call ended</text></g>
+                  <circle cx="480" cy="478" r="60" fill="#b93016"/><use href="#handset" transform="translate(480 478)"/>
+                  </g>
+                  <g data-fx="pop" data-in="1.4"><circle cx="740" cy="290" r="130" fill="#fff" stroke="#0b6369" stroke-width="16"/><path fill="none" stroke="#0d2a40" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" d="M740 206V290L796 326"/></g>
+                </g></g>
+
+                <g class="shot" data-seconds="5.5" data-caption="Then Sam calls the number on the back of the bank card."><g class="camera">
+                  <path fill="#e0f1f0" d="M-40-40H1000V640H-40Z"/>
+                  <g transform="translate(735 250)"><use href="#hero"/><use href="#calm"/><use href="#arm-to-ear"/></g>
+                  <g data-fx="up" data-in="0.3"><g transform="rotate(-4 310 300)"><rect x="50" y="140" width="520" height="326" rx="28" fill="#174a86"/><path d="M50 182H570V246H50Z"/><text x="84" y="316" font-size="38" fill="#fff">Questions? Call us</text><rect x="74" y="342" width="472" height="86" rx="12" fill="#f6cf73"/><text x="310" y="404" font-size="55" text-anchor="middle">1-800-555-0199</text></g></g>
+                </g></g>
+
+                <g class="shot" data-seconds="6" data-caption="Hang up, then call back on a number you already trust."><g class="camera">
+                  <path d="M-40-40H1000V640H-40Z"/>
+                  <g transform="translate(84 76) scale(2.2)"><path fill="#fff" d="M0 0h30v30H0zM32 0h30v30H32z"/><path fill="#174a86" d="M7.500 7.500h15v15h-15z"/><path fill="#c5361b" d="M47 1.500h13.500v27H47z"/></g>
+                  <g fill="#fff" font-size="88" letter-spacing="-2" data-fx="up" data-in="0.2"><text x="80" y="280" style="font-family: var(--display)">The number on</text><text x="80" y="384" style="font-family: var(--display)">your screen</text><text x="80" y="488" style="font-family: var(--display)">proves nothing.</text></g>
+                </g></g>
+              </svg>
+              <button class="button button-primary scene-start" type="button" data-scene-start>
+                <svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true" style="width: 18px"><path fill="#fff" d="M0 0L18 10L0 20Z"/></svg>
+                Watch (1 minute, no sound)
+              </button>
+            </div>
+            <p class="scene-caption" aria-live="polite"><span><span class="scene-speaker" data-scene-speaker></span><span data-scene-caption></span></span></p>
+            <div class="scene-progress" aria-hidden="true"><span data-scene-bar></span></div>
+            <div class="scene-controls">
+              <button class="button button-secondary" type="button" data-scene-toggle>Play</button>
+              <button class="button button-secondary" type="button" data-scene-back>Back</button>
+              <button class="button button-secondary" type="button" data-scene-next>Next</button>
+              <span class="scene-count" data-scene-count></span>
+            </div>
+          </figure>
+          <details class="scene-transcript">
+            <summary>Read it as text</summary>
+            <ol>
+              <li>Sam’s phone rings. The screen says “Your Bank” and shows the bank’s own number.</li>
+              <li>Sam can’t see that it isn’t the bank. The caller has typed in the bank’s number, because a caller can make your phone show any number.</li>
+              <li>The caller says: “Someone is stealing from your account! Move your money to a safe account.”</li>
+              <li>Then the caller says: “Don’t hang up. Stay on the line with me.”</li>
+              <li>The scene stops. Staying on the line keeps Sam from calling the real bank. And there is no safe account: the money would go to the caller.</li>
+              <li>Sam hangs up and waits a few minutes, because some scammers keep the line open.</li>
+              <li>Then Sam calls the number on the back of the bank card.</li>
+              <li>The number on your screen proves nothing. Hang up, then call back on a number you already trust.</li>
+            </ol>
+          </details>
+          <p>Already moved money or shared details? <a href="../help.html">Here’s what to do now</a>.</p>
+        </section>
+
         <section class="section">
           <h2>How it works</h2>
           <p>The telephone system was designed before fraud was a concern, and caller ID was added as a convenience feature with no built-in verification. VoIP services allow callers to set an arbitrary number as their outbound caller ID — and while legitimate businesses use this to display a consistent support number, criminals use the same feature to impersonate banks, government agencies, and other trusted institutions.</p>
@@ -131,5 +286,6 @@
         </nav>
       </div>
     </footer>
+    <script src="../scene-player.js"></script>
   </body>
 </html>
