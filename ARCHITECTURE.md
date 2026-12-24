@@ -21,6 +21,7 @@ The stack is intentionally minimal: a static front end hosted on Netlify, backed
 │  Netlify  (static hosting)                                          │
 │  ├─ index.html      — quick check box, latest reports, founder      │
 │  ├─ check.html / check.js — message checker and report form         │
+│  ├─ manifest.webmanifest / pwa.js / sw.js — install + Android Share │
 │  ├─ reports.html    — all approved reports (app.js, also on index)  │
 │  ├─ guides.html, patterns/ — the nine scam guides                   │
 │  ├─ scene-player.js — plays the illustrated scenes in guides        │

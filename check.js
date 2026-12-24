@@ -1155,6 +1155,45 @@ dropZone.addEventListener('dragleave', (e) => { if (!dropZone.contains(e.related
 dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('drag-over'); loadFile(e.dataTransfer.files[0]); });
 removeFileBtn.addEventListener('click', (e) => { e.stopPropagation(); clearFile(); });
 
+// ── Items from the phone's Share menu ─────────────────────────────────────────
+// sw.js keeps a shared message or file on the device and opens this page with
+// ?shared=1. It is deleted from there before it is used.
+const SHARE_CACHE = 'sh-shared';   // same name in sw.js
+
+async function loadSharedItem() {
+  const shared = new URLSearchParams(location.search).get('shared');
+  if (!shared) return;
+  history.replaceState(history.state, '', location.pathname);   // a reload shouldn't look for it again
+
+  let file = null;
+  let text = '';
+  try {
+    const cache = await caches.open(SHARE_CACHE);
+    const fileRes = await cache.match('/shared-file');
+    const textRes = await cache.match('/shared-text');
+    if (fileRes) {
+      const blob = await fileRes.blob();
+      file = new File([blob], decodeURIComponent(fileRes.headers.get('X-File-Name')), { type: fileRes.headers.get('Content-Type') });
+    }
+    if (textRes) text = await textRes.text();
+  } catch (err) {
+    console.error('Shared item error:', err);
+  }
+  try { await caches.delete(SHARE_CACHE); } catch { /* storage blocked: nothing was kept */ }
+
+  if (file) {
+    loadFile(file);   // says in its own note what it read
+  } else {
+    if (text) fillMessage(text);
+    const note = document.getElementById('prefill-note');
+    note.textContent = text
+      ? 'We’ve added the message you shared.'
+      : 'We couldn’t open what you shared. Please paste the message or add a screenshot here.';
+    note.classList.remove('hidden');
+  }
+}
+loadSharedItem();
+
 // ── HTML escaping ─────────────────────────────────────────────────────────────
 // Anything derived from the pasted message — including the AI's reply, which a
 // scammer can try to steer — must be escaped before it goes into innerHTML.
