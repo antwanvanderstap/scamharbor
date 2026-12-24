@@ -262,6 +262,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   color: var(--on-navy);
 }
 .back-link { font-weight: 600; }
+.install-link { margin: 0; font-weight: 600; }
+/* No need to offer it inside the installed app */
+@media (display-mode: standalone) { .install-link { display: none; } }
 
 .band { padding-block: clamp(2.8rem, 6vw, 4.5rem); }
 .band--tint { background: var(--tint); }
@@ -293,6 +296,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .row h2 { font-size: 1.65rem; }
 .row > div { max-width: 40em; }
 .row p { margin: 0 0 1rem; }
+.row h3 { margin: 1.5rem 0 0.6rem; }
 .row p:last-child, .row ul:last-child, .row ol:last-child, .row dl:last-child { margin-bottom: 0; }
 .row ul, .row ol { margin: 0 0 1rem; padding-left: 1.25rem; }
 .row li + li { margin-top: 0.55rem; }
