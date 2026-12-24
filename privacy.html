@@ -85,7 +85,16 @@
             <h2>Technical data</h2>
             <div>
               <p>To prevent abuse of the AI check and the report form, we keep a scrambled version (a hash) of your IP address with a counter. We don’t store the address itself.</p>
-              <p>The site has no ads, tracking cookies or analytics. Netlify hosts the site, Supabase runs the database, and jsDelivr delivers some of the code. Like any web host, they receive your IP address when your browser loads something from them.</p>
+              <p>The site has no ads and no tracking cookies. Netlify hosts the site, Supabase runs the database, and jsDelivr delivers some of the code. Like any web host, they receive your IP address when your browser loads something from them.</p>
+            </div>
+          </section>
+          <section class="row" id="counter">
+            <h2>How I count visits</h2>
+            <div>
+              <p>I want to know whether the site is being used, so I count visits with <a href="https://www.goatcounter.com/help/privacy" rel="noopener" target="_blank">GoatCounter</a>, a small counter that doesn’t use cookies.</p>
+              <p>It shows me totals: which pages were opened, which site people came from, and the country, language, browser, type of device and screen size. It also counts how often a message is checked and a report is sent.</p>
+              <p><strong>It never receives your message, your files or your result.</strong></p>
+              <p>GoatCounter uses your IP address to work out the country and to avoid counting you twice. It keeps the address in memory for up to 8 hours and doesn’t store it in its database. The totals are kept on servers in Finland and Germany.</p>
             </div>
           </section>
           <section class="row" id="support">
@@ -118,5 +127,6 @@
       </div>
     </footer>
     <script src="./pwa.js"></script>
+    <script data-goatcounter="https://scamharbor.goatcounter.com/count" async src="./count.js"></script>
   </body>
 </html>

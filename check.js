@@ -1323,6 +1323,13 @@ window.addEventListener('popstate', (e) => {
 // A reload keeps the history entry but not the result
 if (history.state?.view === 'result') history.replaceState(null, '');
 
+// ── Visitor counter ───────────────────────────────────────────────────────────
+// Counts that something was done, never what was in it: no message text, result
+// or sender may be passed here. privacy.html promises this.
+function countAction(path, title) {
+  try { window.goatcounter?.count?.({ path, title, event: true }); } catch { /* the counter must never get in the way */ }
+}
+
 // ── Analyse ───────────────────────────────────────────────────────────────────
 analyseBtn.addEventListener('click', async () => {
   const text      = messageInput.value;
@@ -1354,6 +1361,7 @@ analyseBtn.addEventListener('click', async () => {
   renderResult(regexResult.risk, regexResult.signals, regexResult.category, text, imageOnly, askAi);
   clearBtn.classList.remove('hidden');
   showResultView();
+  countAction('message-checked', 'Message checked');
 
   if (askAi) {
     showAiPending();
@@ -1716,6 +1724,7 @@ async function handleSubmit(messageText, detectedSignals) {
 
     statusEl.innerHTML = `<p class="submit-success">Thank you — your report is in the moderation queue and will be reviewed before being published.${indicatorsFailed ? ' The links and addresses from the message could not be saved with it.' : ''}</p>`;
     submitBtn.textContent = 'Submitted';
+    countAction('report-sent', 'Report sent');
 
   } catch (err) {
     console.error('Submit error:', err);
