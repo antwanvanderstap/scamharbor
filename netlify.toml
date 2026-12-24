@@ -51,3 +51,54 @@
   to     = "/404.html"
   status = 404
   force  = true
+
+# Project documents, scripts and server code. In the repo, but not served.
+# File names are listed in both cases because Netlify serves either.
+
+[[redirects]]
+  from   = "/README.md"
+  to     = "/404.html"
+  status = 404
+  force  = true
+
+[[redirects]]
+  from   = "/readme.md"
+  to     = "/404.html"
+  status = 404
+  force  = true
+
+[[redirects]]
+  from   = "/ARCHITECTURE.md"
+  to     = "/404.html"
+  status = 404
+  force  = true
+
+[[redirects]]
+  from   = "/architecture.md"
+  to     = "/404.html"
+  status = 404
+  force  = true
+
+[[redirects]]
+  from   = "/AI_SETUP.md"
+  to     = "/404.html"
+  status = 404
+  force  = true
+
+[[redirects]]
+  from   = "/ai_setup.md"
+  to     = "/404.html"
+  status = 404
+  force  = true
+
+[[redirects]]
+  from   = "/scripts/*"
+  to     = "/404.html"
+  status = 404
+  force  = true
+
+[[redirects]]
+  from   = "/supabase/*"
+  to     = "/404.html"
+  status = 404
+  force  = true
