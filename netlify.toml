@@ -25,6 +25,14 @@
   status = 301
   force  = true
 
+# Shares from a phone are handled on the device by sw.js. If that isn't running,
+# open the check page with an explanation instead of an error page.
+[[redirects]]
+  from   = "/share-target"
+  to     = "/check.html?shared=failed"
+  status = 302
+  force  = true
+
 # Internal working files for the design team. They stay in the repo but are not served.
 [[redirects]]
   from   = "/video-prompts/*"
