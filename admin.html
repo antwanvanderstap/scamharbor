@@ -279,6 +279,16 @@
       .known-item-label { flex: 1; min-width: 12ch; }
       .known-item-meta { font-size: 0.75rem; color: var(--muted); }
 
+      /* ── Visits ───────────────────────────────────────────────────────────────── */
+      .visits-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+      .visits-table th, .visits-table td {
+        padding: 0.4rem 0;
+        border-top: 1px solid var(--line);
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .visits-table th:first-child, .visits-table td:first-child { text-align: left; word-break: break-word; }
+
       @media (max-width: 640px) {
         .known-form { grid-template-columns: 1fr; }
         .mod-actions { flex-direction: column; align-items: flex-start; }

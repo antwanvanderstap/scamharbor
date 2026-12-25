@@ -172,7 +172,7 @@ External MISP instance (or curl)
 | Netlify | Static hosting, CDN | Free tier | Publish dir: `.` (repo root) |
 | Supabase | DB, Auth, Storage, Edge Functions | Free tier | Project ref: `fahdvfrhwgyymmzhrmay` |
 | URLhaus (abuse.ch) | IOC enrichment — URL/host threat lookup | Free, no key | Rate-limited; capped at 10 items per call |
-| GoatCounter | Cookie-free visit counter on public pages, not admin | Check current terms | `count.js` is a self-hosted copy of gc.zgo.at/count.js, so outside code can't change on the check page |
+| Netlify Functions + Blobs | Visit counter on public pages, not admin | Free tier | `count.js` → `netlify/functions/count.mjs` adds to daily totals; `visits.mjs` shows them on the admin page. No IPs, identifiers or single visits stored. New public pages must be added to `PAGES` in `count.mjs` |
 | jsDelivr CDN | Supabase JS UMD bundle | Free | `@supabase/supabase-js@2/dist/umd/supabase.js` |
 | jsDelivr CDN | pdf.js and Tesseract.js, loaded by `check.js` only when a PDF or screenshot is dropped | Free | Pinned: `pdfjs-dist@6.5.438`, `tesseract.js@7.0.0` (its OCR engine and English language data also come from jsDelivr) |
 | SMTP provider | Magic-link auth emails | ⚠ Not configured | Requires Resend.com or IONOS SMTP in Supabase Auth settings |

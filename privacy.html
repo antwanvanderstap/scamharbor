@@ -91,10 +91,11 @@
           <section class="row" id="counter">
             <h2>How I count visits</h2>
             <div>
-              <p>I want to know whether the site is being used, so I count visits with <a href="https://www.goatcounter.com/help/privacy" rel="noopener" target="_blank">GoatCounter</a>, a small counter that doesn’t use cookies.</p>
-              <p>It shows me totals: which pages were opened, which site people came from, and the country, language, browser, type of device and screen size. It also counts how often a message is checked and a report is sent.</p>
+              <p>I want to know whether the site is being used, so it has its own small counter. It uses no cookies and no outside analytics company. It runs on Netlify, which already hosts this site.</p>
+              <p>It keeps daily totals only: how often each page was opened, how many visits came from each country and from which website, and how often a message was checked or a report was sent.</p>
               <p><strong>It never receives your message, your files or your result.</strong></p>
-              <p>GoatCounter uses your IP address to work out the country and to avoid counting you twice. It keeps the address in memory for up to 8 hours and doesn’t store it in its database. The totals are kept on servers in Finland and Germany.</p>
+              <p>The counter doesn’t save your IP address, your browser details or a record of your visit. The totals are kept separately, so they don’t show which country opened which page. Netlify uses your IP address to work out the country and to block floods of fake visits. The totals are stored by Netlify in the United States, and only the people who run this site can open them there or on our admin page.</p>
+              <p>If your browser sends the Global Privacy Control signal, your visit isn’t counted at all.</p>
             </div>
           </section>
           <section class="row" id="support">
@@ -127,6 +128,6 @@
       </div>
     </footer>
     <script src="./pwa.js"></script>
-    <script data-goatcounter="https://scamharbor.goatcounter.com/count" async src="./count.js"></script>
+    <script async src="./count.js"></script>
   </body>
 </html>

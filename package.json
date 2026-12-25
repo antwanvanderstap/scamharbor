@@ -1,0 +1,8 @@
+{
+  "name": "scamharbor",
+  "private": true,
+  "description": "Only used by the Netlify functions. The site itself has no build step.",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.15"
+  }
+}

@@ -200,10 +200,14 @@ function renderQueueShell(unreviewed, community) {
           Known bad indicators
           <span class="queue-tab-count" id="tab-count-known">–</span>
         </button>
+        <button class="queue-tab ${activeTab === 'visits' ? 'active' : ''}"
+                data-tab="visits" role="tab" aria-selected="${activeTab === 'visits'}">
+          Visits
+        </button>
       </div>
 
       <div id="report-list" aria-live="polite">
-        ${activeTab === 'known' ? '' : cardList(active)}
+        ${['known', 'visits'].includes(activeTab) ? '' : cardList(active)}
       </div>
     </section>
   `;
@@ -218,6 +222,7 @@ function renderQueueShell(unreviewed, community) {
         t.setAttribute('aria-selected', on);
       });
       if (activeTab === 'known') { renderKnownPanel(); return; }
+      if (activeTab === 'visits') { renderVisitsPanel(); return; }
       document.getElementById('report-list').innerHTML = cardList(list);
       bindHandlers();
     });
@@ -225,6 +230,7 @@ function renderQueueShell(unreviewed, community) {
 
   bindHandlers();
   loadKnown().then(() => { if (activeTab === 'known') renderKnownPanel(); });
+  if (activeTab === 'visits') renderVisitsPanel();
 }
 
 function cardList(reports) {
@@ -232,6 +238,55 @@ function cardList(reports) {
     return '<p style="color:var(--muted);padding:0.75rem 0;font-size:0.9rem">No reports in this queue.</p>';
   }
   return reports.map(reportCard).join('');
+}
+
+// ── Visits ─────────────────────────────────────────────────────────────────────
+// Daily totals from netlify/functions/visits.mjs. Days are in UTC.
+
+async function renderVisitsPanel() {
+  const panel = document.getElementById('report-list');
+  panel.innerHTML = '<p class="known-hint">Loading visits…</p>';
+
+  let days, message;
+  try {
+    const { data: { session } } = await getDb().auth.getSession();
+    const res = await fetch('/api/visits?days=30', {
+      headers: { Authorization: `Bearer ${session?.access_token}`, apikey: SUPABASE_ANON_KEY },
+    });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error);
+    days = body.days;
+  } catch (err) {
+    message = err.message;
+  }
+  if (activeTab !== 'visits') return;   // another tab was opened meanwhile
+  if (!days) {
+    panel.innerHTML = `<p class="submit-error">Failed to load visits: ${esc(message)}</p>`;
+    return;
+  }
+
+  const sum = (o) => Object.values(o ?? {}).reduce((a, b) => a + b, 0);
+  const totals = (field) => {
+    const all = {};
+    for (const d of days) for (const [k, n] of Object.entries(d[field] ?? {})) all[k] = (all[k] ?? 0) + n;
+    return Object.entries(all).sort((a, b) => b[1] - a[1]);
+  };
+  const table = (title, heads, rows) => `
+    <h3>${title}</h3>
+    ${rows.length ? `<table class="visits-table">
+      <thead><tr>${heads.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table>` : '<p class="known-hint">Nothing counted yet.</p>'}`;
+
+  panel.innerHTML = `
+    <p class="known-hint">Last 30 days. A visit is someone arriving from another site or directly; a page view is every page opened.</p>
+    ${table('Pages', ['Page', 'Views'], totals('pages'))}
+    ${table('Actions', ['Action', 'Times'], totals('actions'))}
+    ${table('Came from', ['Site', 'Visits'], totals('referrers').slice(0, 25))}
+    ${table('Countries', ['Country', 'Visits'], totals('countries'))}
+    ${table('Per day', ['Date (UTC)', 'Visits', 'Page views'],
+      days.filter(d => d.pages).map(d => [d.date, d.visits, sum(d.pages)]))}
+  `;
 }
 
 // ── Known bad indicators ───────────────────────────────────────────────────────
