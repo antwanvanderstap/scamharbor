@@ -9,7 +9,8 @@ function getDb() {
 
 let currentUser = null;
 let activeTab   = 'unreviewed';
-const msgStore  = new Map(); // id → full message text (avoids large data-* attributes)
+let visitDays   = 30;
+let reports     = [];       // everything still waiting for a decision
 
 // ── Bootstrap ──────────────────────────────────────────────────────────────────
 
@@ -18,6 +19,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   getDb().auth.onAuthStateChange(async (event, session) => {
     if (event === 'SIGNED_IN') {
+      // Also fires when the browser tab regains focus; keep the open report open
+      if (currentUser?.id === session.user.id) return;
       currentUser = session.user;
       await gateAndLoad();
     } else if (event === 'SIGNED_OUT') {
@@ -48,48 +51,83 @@ async function gateAndLoad() {
     return;
   }
 
-  renderTopbarUser();
+  renderShell();
   await loadQueue();
 }
 
-// ── Topbar ─────────────────────────────────────────────────────────────────────
+// ── Page frame ─────────────────────────────────────────────────────────────────
 
-function renderTopbarUser() {
-  document.getElementById('topbar-right').innerHTML = `
-    <div style="display:flex;align-items:center;gap:0.75rem">
-      <span style="font-size:0.82rem;color:var(--muted)">${esc(currentUser.email)}</span>
-      <button class="button button-secondary" style="min-height:36px;padding:0 0.85rem;font-size:0.82rem" id="signout-btn">Sign out</button>
+const VIEWS = {
+  unreviewed:          'Unreviewed reports',
+  community_confirmed: 'Community confirmed',
+  known:               'Known bad indicators',
+  visits:              'Visits',
+};
+
+function renderShell() {
+  document.getElementById('app').innerHTML = `
+    <div class="layout">
+      <aside class="sidebar">
+        <p class="sidebar-title">Scam Harbor admin</p>
+        <nav class="nav" aria-label="Sections">
+          ${Object.entries(VIEWS).map(([id, name]) => `
+            <button type="button" data-view="${id}">${name}<span class="nav-count" id="count-${id}"></span></button>`).join('')}
+        </nav>
+        <div class="account">
+          <span>${esc(currentUser.email)}</span>
+          <a href="./index.html">Open the website</a>
+          <button type="button" class="btn" id="signout-btn">Sign out</button>
+        </div>
+      </aside>
+      <main class="content">
+        <div class="content-head">
+          <h1 id="view-title"></h1>
+          <div id="view-controls"></div>
+        </div>
+        <div id="view"></div>
+      </main>
     </div>
   `;
   document.getElementById('signout-btn').addEventListener('click', () => getDb().auth.signOut());
+  document.querySelectorAll('[data-view]').forEach(btn => {
+    btn.addEventListener('click', () => { activeTab = btn.dataset.view; renderView(); });
+  });
+}
+
+function renderView() {
+  document.querySelectorAll('[data-view]').forEach(btn => {
+    if (btn.dataset.view === activeTab) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
+  });
+  document.getElementById('view-title').textContent = VIEWS[activeTab];
+  document.getElementById('view-controls').innerHTML = '';
+
+  if (activeTab === 'known') renderKnownPanel();
+  else if (activeTab === 'visits') renderVisitsPanel();
+  else renderReports();
 }
 
 // ── Login ──────────────────────────────────────────────────────────────────────
 
 function renderLogin() {
-  document.getElementById('topbar-right').innerHTML = '';
-  document.getElementById('main-content').innerHTML = `
-    <section class="section">
-      <div class="login-gate">
-        <p class="eyebrow">Moderator access</p>
-        <h2>Sign in to continue</h2>
-        <p class="hero-text" style="font-size:0.9rem;margin:0.5rem 0 0;line-height:1.55">
-          Only moderators and admins can access the review queue.
-        </p>
-        <form id="login-form" class="login-form" novalidate>
-          <label class="submit-label">
+  document.getElementById('app').innerHTML = `
+    <main class="gate">
+      <div class="panel">
+        <h1>Scam Harbor admin</h1>
+        <form id="login-form" novalidate>
+          <label class="field">
             Email
-            <input id="login-email" type="email" class="submit-input" placeholder="you@example.com" autocomplete="email" />
+            <input id="login-email" type="email" class="input" autocomplete="email" />
           </label>
-          <label class="submit-label">
+          <label class="field">
             Password
-            <input id="login-password" type="password" class="submit-input" placeholder="••••••••" autocomplete="current-password" />
+            <input id="login-password" type="password" class="input" autocomplete="current-password" />
           </label>
-          <p id="login-error" class="submit-error" aria-live="polite" style="min-height:1.2em;margin:0"></p>
-          <button type="submit" class="button button-primary" id="login-btn">Sign in</button>
+          <p id="login-error" class="error" aria-live="polite"></p>
+          <button type="submit" class="btn btn-primary" id="login-btn">Sign in</button>
         </form>
       </div>
-    </section>
+    </main>
   `;
 
   document.getElementById('login-form').addEventListener('submit', async e => {
@@ -115,15 +153,14 @@ function renderLogin() {
 }
 
 function renderAccessDenied() {
-  document.getElementById('main-content').innerHTML = `
-    <section class="section" style="text-align:center;padding:3rem 1.8rem">
-      <p class="eyebrow" style="margin-bottom:0.5rem">Access denied</p>
-      <h2>Moderator role required</h2>
-      <p style="color:var(--muted);margin:0.75rem auto 1.5rem;max-width:42ch;line-height:1.6">
-        Your account doesn't have moderation access. Contact an admin to request elevated access.
-      </p>
-      <button class="button button-secondary" id="denied-signout">Sign out</button>
-    </section>
+  document.getElementById('app').innerHTML = `
+    <main class="gate">
+      <div class="panel">
+        <h1>Access denied</h1>
+        <p>Your account doesn't have moderator access. Ask an admin to change your role.</p>
+        <button type="button" class="btn" id="denied-signout">Sign out</button>
+      </div>
+    </main>
   `;
   document.getElementById('denied-signout').addEventListener('click', () => getDb().auth.signOut());
 }
@@ -131,13 +168,9 @@ function renderAccessDenied() {
 // ── Queue ──────────────────────────────────────────────────────────────────────
 
 async function loadQueue() {
-  document.getElementById('main-content').innerHTML = `
-    <section class="section">
-      <p style="color:var(--muted);font-size:0.9rem">Loading queue…</p>
-    </section>
-  `;
+  document.getElementById('view').innerHTML = '<p class="hint">Loading reports…</p>';
 
-  const { data: reports, error } = await getDb()
+  const { data, error } = await getDb()
     .from('reports')
     .select(`
       id, title, message_text, platform, severity, confidence, submitted_at,
@@ -149,108 +182,67 @@ async function loadQueue() {
     .order('submitted_at', { ascending: true });
 
   if (error) {
-    document.getElementById('main-content').innerHTML = `
-      <section class="section">
-        <p class="submit-error">Failed to load queue: ${esc(error.message)}</p>
-        <button class="button button-secondary" style="margin-top:1rem" onclick="loadQueue()">Retry</button>
-      </section>
+    document.getElementById('view').innerHTML = `
+      <p class="error">Failed to load reports: ${esc(error.message)}</p>
+      <p><button type="button" class="btn" onclick="loadQueue()">Retry</button></p>
     `;
     return;
   }
 
-  msgStore.clear();
-  for (const r of (reports || [])) {
-    if (r.message_text) msgStore.set(r.id, r.message_text);
-  }
-
-  const unreviewed = (reports || []).filter(r => r.confidence === 'unreviewed');
-  const community  = (reports || []).filter(r => r.confidence === 'community_confirmed');
-  renderQueueShell(unreviewed, community);
-}
-
-function renderQueueShell(unreviewed, community) {
-  const active = activeTab === 'unreviewed' ? unreviewed : community;
-
-  document.getElementById('main-content').innerHTML = `
-    <section class="section">
-      <div class="queue-stats">
-        <div class="queue-stat">
-          <span class="queue-stat-num" id="stat-unreviewed">${unreviewed.length}</span>
-          <span class="queue-stat-label">Unreviewed</span>
-        </div>
-        <div class="queue-stat">
-          <span class="queue-stat-num" id="stat-community">${community.length}</span>
-          <span class="queue-stat-label">Community confirmed</span>
-        </div>
-      </div>
-
-      <div class="queue-tabs" role="tablist">
-        <button class="queue-tab ${activeTab === 'unreviewed' ? 'active' : ''}"
-                data-tab="unreviewed" role="tab" aria-selected="${activeTab === 'unreviewed'}">
-          Unreviewed
-          <span class="queue-tab-count" id="tab-count-unreviewed">${unreviewed.length}</span>
-        </button>
-        <button class="queue-tab ${activeTab === 'community_confirmed' ? 'active' : ''}"
-                data-tab="community_confirmed" role="tab" aria-selected="${activeTab === 'community_confirmed'}">
-          Community confirmed
-          <span class="queue-tab-count" id="tab-count-community">${community.length}</span>
-        </button>
-        <button class="queue-tab ${activeTab === 'known' ? 'active' : ''}"
-                data-tab="known" role="tab" aria-selected="${activeTab === 'known'}">
-          Known bad indicators
-          <span class="queue-tab-count" id="tab-count-known">–</span>
-        </button>
-        <button class="queue-tab ${activeTab === 'visits' ? 'active' : ''}"
-                data-tab="visits" role="tab" aria-selected="${activeTab === 'visits'}">
-          Visits
-        </button>
-      </div>
-
-      <div id="report-list" aria-live="polite">
-        ${['known', 'visits'].includes(activeTab) ? '' : cardList(active)}
-      </div>
-    </section>
-  `;
-
-  document.querySelectorAll('.queue-tab').forEach(btn => {
-    btn.addEventListener('click', () => {
-      activeTab = btn.dataset.tab;
-      const list = activeTab === 'unreviewed' ? unreviewed : community;
-      document.querySelectorAll('.queue-tab').forEach(t => {
-        const on = t.dataset.tab === activeTab;
-        t.classList.toggle('active', on);
-        t.setAttribute('aria-selected', on);
-      });
-      if (activeTab === 'known') { renderKnownPanel(); return; }
-      if (activeTab === 'visits') { renderVisitsPanel(); return; }
-      document.getElementById('report-list').innerHTML = cardList(list);
-      bindHandlers();
-    });
-  });
-
-  bindHandlers();
+  reports = data || [];
+  updateReportCounts();
+  renderView();
   loadKnown().then(() => { if (activeTab === 'known') renderKnownPanel(); });
-  if (activeTab === 'visits') renderVisitsPanel();
 }
 
-function cardList(reports) {
-  if (!reports.length) {
-    return '<p style="color:var(--muted);padding:0.75rem 0;font-size:0.9rem">No reports in this queue.</p>';
+function updateReportCounts() {
+  for (const queue of ['unreviewed', 'community_confirmed']) {
+    const el = document.getElementById(`count-${queue}`);
+    if (el) el.textContent = reports.filter(r => r.confidence === queue).length;
   }
-  return reports.map(reportCard).join('');
+}
+
+function renderReports() {
+  const list = reports.filter(r => r.confidence === activeTab);
+  document.getElementById('view').innerHTML = `
+    <p class="hint">Oldest first. Open a report to read it. Approving makes it public; dismissing keeps it off the site.</p>
+    <div class="panel">
+      ${list.length ? `<div class="table-wrap"><table>
+        <thead><tr>
+          <th scope="col" class="opt">ID</th>
+          <th scope="col">Report</th>
+          <th scope="col" class="opt">Category</th>
+          <th scope="col" class="opt">Channel</th>
+          <th scope="col" class="num opt">Indicators</th>
+          <th scope="col">Submitted</th>
+        </tr></thead>
+        ${list.map(reportRows).join('')}
+      </table></div>` : '<p class="empty">No reports waiting here.</p>'}
+    </div>
+  `;
+  bindHandlers();
 }
 
 // ── Visits ─────────────────────────────────────────────────────────────────────
 // Daily totals from netlify/functions/visits.mjs. Days are in UTC.
 
 async function renderVisitsPanel() {
-  const panel = document.getElementById('report-list');
-  panel.innerHTML = '<p class="known-hint">Loading visits…</p>';
+  const panel = document.getElementById('view');
+  const range = visitDays;
+  document.getElementById('view-controls').innerHTML = `
+    <select id="visit-range" class="input" aria-label="Period">
+      ${[7, 30, 90].map(n => `<option value="${n}"${n === range ? ' selected' : ''}>Last ${n} days</option>`).join('')}
+    </select>`;
+  document.getElementById('visit-range').addEventListener('change', e => {
+    visitDays = Number(e.target.value);
+    renderVisitsPanel();
+  });
+  panel.innerHTML = '<p class="hint">Loading visits…</p>';
 
   let days, message;
   try {
     const { data: { session } } = await getDb().auth.getSession();
-    const res = await fetch('/api/visits?days=30', {
+    const res = await fetch(`/api/visits?days=${range}`, {
       headers: { Authorization: `Bearer ${session?.access_token}`, apikey: SUPABASE_ANON_KEY },
     });
     const body = await res.json();
@@ -259,9 +251,9 @@ async function renderVisitsPanel() {
   } catch (err) {
     message = err.message;
   }
-  if (activeTab !== 'visits') return;   // another tab was opened meanwhile
+  if (activeTab !== 'visits' || visitDays !== range) return;   // something else was chosen meanwhile
   if (!days) {
-    panel.innerHTML = `<p class="submit-error">Failed to load visits: ${esc(message)}</p>`;
+    panel.innerHTML = `<p class="error">Failed to load visits: ${esc(message)}</p>`;
     return;
   }
 
@@ -271,22 +263,71 @@ async function renderVisitsPanel() {
     for (const d of days) for (const [k, n] of Object.entries(d[field] ?? {})) all[k] = (all[k] ?? 0) + n;
     return Object.entries(all).sort((a, b) => b[1] - a[1]);
   };
-  const table = (title, heads, rows) => `
-    <h3>${title}</h3>
-    ${rows.length ? `<table class="visits-table">
-      <thead><tr>${heads.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead>
-      <tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>
-    </table>` : '<p class="known-hint">Nothing counted yet.</p>'}`;
+  const visits = days.reduce((n, d) => n + (d.visits ?? 0), 0);
+  const views  = days.reduce((n, d) => n + sum(d.pages), 0);
+  const actions = Object.fromEntries(totals('actions'));
+  const tile = (label, n) => `
+    <div class="panel tile"><p class="tile-label">${label}</p><p class="tile-num">${n.toLocaleString()}</p></div>`;
+
+  const table = (title, name, unit, rows) => {
+    const all = rows.reduce((n, r) => n + r[1], 0);
+    return `
+    <section class="panel">
+      <h2>${title}</h2>
+      ${rows.length ? `<div class="scroll"><table>
+        <thead><tr><th scope="col">${name}</th><th scope="col" class="num">${unit}</th><th scope="col" class="num">Share</th></tr></thead>
+        <tbody>${rows.map(([k, n]) => `<tr><td>${esc(k)}</td><td class="num">${n}</td><td class="num">${Math.round(n / all * 100)}%</td></tr>`).join('')}</tbody>
+      </table></div>` : '<p class="empty">Nothing counted yet.</p>'}
+    </section>`;
+  };
 
   panel.innerHTML = `
-    <p class="known-hint">Last 30 days. A visit is someone arriving from another site or directly; a page view is every page opened.</p>
-    ${table('Pages', ['Page', 'Views'], totals('pages'))}
-    ${table('Actions', ['Action', 'Times'], totals('actions'))}
-    ${table('Came from', ['Site', 'Visits'], totals('referrers').slice(0, 25))}
-    ${table('Countries', ['Country', 'Visits'], totals('countries'))}
-    ${table('Per day', ['Date (UTC)', 'Visits', 'Page views'],
-      days.filter(d => d.pages).map(d => [d.date, d.visits, sum(d.pages)]))}
+    <div class="tiles">
+      ${tile('Visits', visits)}
+      ${tile('Page views', views)}
+      ${tile('Messages checked', actions['message-checked'] ?? 0)}
+      ${tile('Reports sent', actions['report-sent'] ?? 0)}
+    </div>
+    <section class="panel">
+      <h2>Page views per day</h2>
+      <div class="panel-body">${viewsChart([...days].reverse().map(d => ({ date: d.date, visits: d.visits ?? 0, views: sum(d.pages) })))}</div>
+    </section>
+    <div class="two-col">
+      ${table('Pages', 'Page', 'Views', totals('pages'))}
+      ${table('Came from', 'Site', 'Visits', totals('referrers'))}
+      ${table('Countries', 'Country', 'Visits', totals('countries').map(([c, n]) => [countryName(c), n]))}
+      <section class="panel">
+        <h2>Per day</h2>
+        <div class="scroll"><table>
+          <thead><tr><th scope="col">Date (UTC)</th><th scope="col" class="num">Visits</th><th scope="col" class="num">Page views</th></tr></thead>
+          <tbody>${days.map(d => `<tr><td>${esc(d.date)}</td><td class="num">${d.visits ?? 0}</td><td class="num">${sum(d.pages)}</td></tr>`).join('')}</tbody>
+        </table></div>
+      </section>
+    </div>
+    <p class="hint">A visit is someone arriving from another site or directly. A page view is every page opened. These are totals, so they can't show how many different people visited.</p>
   `;
+}
+
+/** One bar per day. The "Per day" table holds the same numbers for screen readers. */
+function viewsChart(days) {
+  const most = Math.max(...days.map(d => d.views));
+  const step = 10 ** Math.floor(Math.log10(Math.max(most, 1)));
+  const top  = Math.max(2, [1, 2, 4, 6, 8, 10].map(n => n * step).find(n => n >= most));
+  const day  = (date) => new Date(`${date}T00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const third = days.length / 3;
+  return `
+    <div class="chart" role="img" aria-label="Page views per day, at most ${most}. The numbers are in the Per day table.">
+      <div class="chart-scale"><span>${top}</span><span>${top / 2}</span><span>0</span></div>
+      <div class="bars">
+        ${days.map((d, i) => `<div class="bar${i < third ? ' early' : i >= third * 2 ? ' late' : ''}"><i style="height:${d.views / top * 100}%"></i><span>${day(d.date)}: ${d.views} page views, ${d.visits} visits</span></div>`).join('')}
+      </div>
+      <div class="chart-dates"><span>${day(days[0].date)}</span><span>${day(days.at(-1).date)}</span></div>
+    </div>`;
+}
+
+function countryName(code) {
+  if (!/^[A-Z]{2}$/.test(code)) return 'Unknown';
+  return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) ?? code;
 }
 
 // ── Known bad indicators ───────────────────────────────────────────────────────
@@ -308,7 +349,7 @@ async function loadKnown() {
 }
 
 function updateKnownCount() {
-  const el = document.getElementById('tab-count-known');
+  const el = document.getElementById('count-known');
   if (el) el.textContent = knownLoadError ? '!' : knownItems.length;
 }
 
@@ -342,47 +383,61 @@ function normaliseKnown(type, raw) {
 function knownItemHTML(k) {
   const added = k.created_at ? new Date(k.created_at).toLocaleDateString() : '';
   return `
-    <li class="known-item" id="known-${k.id}">
-      <span class="ioc-type-label">${esc(KNOWN_TYPES[k.type] ?? k.type)}</span>
-      <span class="mod-ioc-tag">${esc(k.value)}</span>
-      <span class="known-item-label">${esc(k.label)}</span>
-      <span class="known-item-meta">${esc([k.source, added].filter(Boolean).join(' · '))}</span>
-      <button class="mod-ioc-remove" type="button" data-known="${k.id}" aria-label="Remove ${esc(k.value)}" title="Remove from the list">&#x2715;</button>
-    </li>`;
+    <tr id="known-${k.id}">
+      <td class="nowrap">${esc(KNOWN_TYPES[k.type] ?? k.type)}</td>
+      <td class="mono">${esc(k.value)}</td>
+      <td>${esc(k.label)}</td>
+      <td class="opt">${esc(k.source)}</td>
+      <td class="nowrap opt">${esc(added)}</td>
+      <td class="num"><button class="remove" type="button" data-known="${k.id}" aria-label="Remove ${esc(k.value)}" title="Remove from the list">&#x2715;</button></td>
+    </tr>`;
 }
 
 function renderKnownPanel() {
-  const host = document.getElementById('report-list');
+  const host = document.getElementById('view');
   if (!host) return;
 
   host.innerHTML = `
-    <form id="known-form" class="known-form" novalidate>
-      <label class="submit-label">
-        Type
-        <select id="known-type" class="submit-input">
-          ${Object.entries(KNOWN_TYPES).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
-        </select>
-      </label>
-      <label class="submit-label">
-        Value
-        <input id="known-value" type="text" class="submit-input" placeholder="sendgrit.com" autocomplete="off" spellcheck="false" />
-      </label>
-      <label class="submit-label">
-        Reason shown to visitors
-        <input id="known-label" type="text" class="submit-input" maxlength="120" placeholder="Lookalike of sendgrid.com" />
-      </label>
-      <button type="submit" class="button button-primary" id="known-add-btn" style="min-height:44px">Add</button>
-    </form>
-    <p class="known-hint">
-      Any checked message containing one of these is rated high risk immediately, with no AI call.
-      A domain also matches its subdomains and email addresses at that domain, so never add a shared
-      provider such as gmail.com.
-    </p>
-    <p id="known-status" class="known-status" aria-live="polite"></p>
+    <section class="panel">
+      <h2>Add an indicator</h2>
+      <div class="panel-body">
+        <form id="known-form" class="known-form" novalidate>
+          <label class="field">
+            Type
+            <select id="known-type" class="input">
+              ${Object.entries(KNOWN_TYPES).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
+            </select>
+          </label>
+          <label class="field">
+            Value
+            <input id="known-value" type="text" class="input" placeholder="sendgrit.com" autocomplete="off" spellcheck="false" />
+          </label>
+          <label class="field">
+            Reason shown to visitors
+            <input id="known-label" type="text" class="input" maxlength="120" placeholder="Lookalike of sendgrid.com" />
+          </label>
+          <button type="submit" class="btn btn-primary" id="known-add-btn">Add</button>
+        </form>
+        <div class="known-foot">
+          <p id="known-status" class="status" aria-live="polite"></p>
+          <p class="hint">
+            Any checked message containing one of these is rated high risk immediately, with no AI call.
+            A domain also matches its subdomains and email addresses at that domain, so never add a shared
+            provider such as gmail.com.
+          </p>
+        </div>
+      </div>
+    </section>
     ${knownLoadError
-      ? `<p class="submit-error">Failed to load the list: ${esc(knownLoadError)}</p>`
-      : `<ul class="known-list" id="known-list">${knownItems.map(knownItemHTML).join('')}</ul>
-         ${knownItems.length ? '' : '<p id="known-empty" style="color:var(--muted);font-size:0.9rem">Nothing on the list yet.</p>'}`}
+      ? `<p class="error">Failed to load the list: ${esc(knownLoadError)}</p>`
+      : `<div class="panel table-wrap"><table>
+          <thead><tr>
+            <th scope="col">Type</th><th scope="col">Value</th><th scope="col">Reason</th>
+            <th scope="col" class="opt">Source</th><th scope="col" class="opt">Added</th><th scope="col"><span aria-label="Remove"></span></th>
+          </tr></thead>
+          <tbody id="known-list">${knownItems.map(knownItemHTML).join('')}</tbody>
+        </table>
+        ${knownItems.length ? '' : '<p id="known-empty" class="empty">Nothing on the list yet.</p>'}</div>`}
   `;
 
   document.getElementById('known-form').addEventListener('submit', addKnown);
@@ -397,7 +452,7 @@ function setKnownStatus(msg, ok) {
   const el = document.getElementById('known-status');
   if (!el) return;
   el.textContent = msg;
-  el.style.color = ok ? 'var(--teal)' : 'var(--accent-strong)';
+  el.style.color = ok ? 'var(--green)' : 'var(--red)';
 }
 
 async function addKnown(e) {
@@ -426,6 +481,7 @@ async function addKnown(e) {
   updateKnownCount();
   document.getElementById('known-empty')?.remove();
   const list = document.getElementById('known-list');
+  if (!list) return;   // another section was opened meanwhile
   list.insertAdjacentHTML('afterbegin', knownItemHTML(data));
   bindKnownRemove(list.querySelector(`#known-${data.id} [data-known]`));
   document.getElementById('known-value').value = '';
@@ -459,20 +515,10 @@ async function removeKnown(id) {
   setKnownStatus(`Removed ${item.value}.`, true);
 }
 
-// ── Report card ────────────────────────────────────────────────────────────────
+// ── Report rows ────────────────────────────────────────────────────────────────
+// Each report is its own <tbody>: a summary row and a detail row that opens.
 
-function reportCard(r) {
-  const platform = r.platform
-    ? `<span class="pill">${esc(r.platform)}</span>`
-    : '';
-  const category = r.categories?.name
-    ? `<span class="pill" style="background:rgba(212,82,34,0.1);color:var(--accent-strong)">${esc(r.categories.name)}</span>`
-    : '';
-
-  const signals = (r.signals || [])
-    .map(s => `<span class="badge">${esc(s.label)}</span>`)
-    .join('');
-
+function reportRows(r) {
   // Every indicator is listed so nothing gets published unseen; each can be removed
   const iocsByType = {};
   for (const a of (r.attributes || [])) {
@@ -480,96 +526,75 @@ function reportCard(r) {
   }
   const iocRows = Object.entries(iocsByType).map(([type, items]) => `
     <div class="ioc-row">
-      <span class="ioc-type-label">${esc(type)}</span>
+      <span class="ioc-type">${esc(type)}</span>
       ${items.map(a => `
-        <span class="mod-ioc-tag" id="ioc-${a.id}">
-          ${esc(a.value)}${a.context && a.context !== 'auto-extracted' ? ` <span class="mod-ioc-context">${esc(a.context)}</span>` : ''}
-          <button class="mod-ioc-remove" type="button" data-ioc="${a.id}" data-report="${r.id}" aria-label="Remove ${esc(a.value)}" title="Remove this indicator">&#x2715;</button>
+        <span class="ioc mono" id="ioc-${a.id}">
+          ${esc(a.value)}${a.context && a.context !== 'auto-extracted' ? ` <span class="ioc-context">${esc(a.context)}</span>` : ''}
+          <button class="remove" type="button" data-ioc="${a.id}" data-report="${r.id}" aria-label="Remove ${esc(a.value)}" title="Remove this indicator">&#x2715;</button>
         </span>`).join('')}
     </div>`).join('');
 
-  const full      = msgStore.get(r.id) ?? '';
-  const truncated = full.length > 300;
-  const preview   = truncated ? full.slice(0, 300) : full;
-
-  const msgBlock = full
-    ? `<div class="mod-message">
-        <p class="mod-message-text" id="msg-${r.id}">${esc(preview)}${truncated ? '…' : ''}</p>
-        ${truncated ? `<button class="mod-expand-btn" data-id="${r.id}" data-expanded="false">Show full message</button>` : ''}
-       </div>`
-    : `<p class="mod-no-text">(No message text submitted)</p>`;
-
-  const sev    = r.severity || 'medium';
+  const signals = (r.signals || []).map(s => esc(s.label)).join(', ');
+  const sev     = r.severity || 'medium';
   const sevBtns = ['low', 'medium', 'high'].map(s =>
-    `<button class="sev-btn sev-${s}${s === sev ? ' active' : ''}" data-sev="${s}" data-report="${r.id}">
-      ${s[0].toUpperCase() + s.slice(1)}
-     </button>`).join('');
+    `<button type="button" class="sev-btn sev-${s}${s === sev ? ' active' : ''}" aria-pressed="${s === sev}" data-sev="${s}" data-report="${r.id}">${s[0].toUpperCase() + s.slice(1)}</button>`).join('');
 
   return `
-    <div class="mod-card" id="card-${r.id}">
-      <div class="mod-card-header">
-        <div class="mod-card-meta">
-          <span class="mod-report-id">#${r.id}</span>
-          ${platform}${category}
-        </div>
-        <span class="mod-submitted">${timeAgo(r.submitted_at)}</span>
-      </div>
-
-      <h3 class="mod-card-title">${esc(r.title)}</h3>
-
-      ${msgBlock}
-
-      ${signals  ? `<div class="report-tags">${signals}</div>`  : ''}
-      ${iocRows  ? `<div class="mod-iocs">${iocRows}</div>`     : ''}
-
-      <div class="mod-actions">
-        <div class="mod-severity">
-          <span class="mod-severity-label">Severity</span>
-          <div class="sev-group" role="group" aria-label="Severity">${sevBtns}</div>
-        </div>
-        <div class="mod-btns">
-          <button class="button mod-dismiss-btn" data-id="${r.id}">Dismiss</button>
-          <button class="button button-primary mod-approve-btn" data-id="${r.id}" data-sev="${sev}">Approve</button>
-        </div>
-      </div>
-
-      <p class="mod-card-status" id="status-${r.id}" aria-live="polite"></p>
-    </div>
+    <tbody id="card-${r.id}">
+      <tr class="report-row">
+        <td class="opt">${r.id}</td>
+        <td><button type="button" class="report-toggle" aria-expanded="false" aria-controls="detail-${r.id}">${esc(r.title)}</button></td>
+        <td class="opt">${esc(r.categories?.name ?? '–')}</td>
+        <td class="opt">${esc(r.platform || '–')}</td>
+        <td class="num opt" id="ioc-count-${r.id}">${(r.attributes || []).length}</td>
+        <td class="nowrap">${timeAgo(r.submitted_at)}</td>
+      </tr>
+      <tr class="report-detail" id="detail-${r.id}" hidden>
+        <td colspan="6">
+          <dl class="details">
+            <dt>Message</dt>
+            <dd>${r.message_text ? `<div class="message" tabindex="0">${esc(r.message_text)}</div>` : 'No message text submitted'}</dd>
+            <dt>Warning signs</dt><dd>${signals || 'None found'}</dd>
+            <dt>Indicators</dt><dd>${iocRows || 'None found'}</dd>
+            <dt>Severity</dt><dd><div class="sev-group" role="group" aria-label="Severity">${sevBtns}</div></dd>
+          </dl>
+          <div class="report-actions">
+            <button type="button" class="btn btn-primary mod-approve-btn" data-id="${r.id}" data-sev="${sev}">Approve and publish</button>
+            <button type="button" class="btn mod-dismiss-btn" data-id="${r.id}">Dismiss</button>
+            <span class="status" id="status-${r.id}" aria-live="polite"></span>
+          </div>
+        </td>
+      </tr>
+    </tbody>
   `;
 }
 
 // ── Event binding ──────────────────────────────────────────────────────────────
 
 function bindHandlers() {
+  // The whole row is clickable; the title is a button so it works by keyboard too
+  document.querySelectorAll('.report-row').forEach(row => {
+    row.addEventListener('click', () => {
+      const detail = row.nextElementSibling;
+      detail.hidden = !detail.hidden;
+      row.classList.toggle('open', !detail.hidden);
+      row.querySelector('.report-toggle').setAttribute('aria-expanded', !detail.hidden);
+    });
+  });
+
   document.querySelectorAll('.sev-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const card = document.getElementById(`card-${btn.dataset.report}`);
-      card.querySelectorAll('.sev-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
+      card.querySelectorAll('.sev-btn').forEach(b => {
+        b.classList.toggle('active', b === btn);
+        b.setAttribute('aria-pressed', b === btn);
+      });
       const approveBtn = card.querySelector('.mod-approve-btn');
       if (approveBtn) approveBtn.dataset.sev = btn.dataset.sev;
     });
   });
 
-  document.querySelectorAll('.mod-expand-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const id       = parseInt(btn.dataset.id);
-      const expanded = btn.dataset.expanded === 'true';
-      const msgEl    = document.getElementById(`msg-${id}`);
-      const full     = msgStore.get(id) ?? '';
-      if (expanded) {
-        msgEl.textContent    = full.slice(0, 300) + '…';
-        btn.textContent      = 'Show full message';
-        btn.dataset.expanded = 'false';
-      } else {
-        msgEl.textContent    = full;
-        btn.textContent      = 'Show less';
-        btn.dataset.expanded = 'true';
-      }
-    });
-  });
-
-  document.querySelectorAll('.mod-ioc-remove').forEach(btn => {
+  document.querySelectorAll('[data-ioc]').forEach(btn => {
     btn.addEventListener('click', () => removeIndicator(parseInt(btn.dataset.ioc), parseInt(btn.dataset.report)));
   });
 
@@ -603,8 +628,7 @@ async function approve(id, severity) {
     return;
   }
 
-  animateCardOut(id, 'Approved — report is now live on the community feed.');
-  adjustCount(activeTab, -1);
+  finishReport(id, 'Approved. The report is now public.');
 }
 
 async function removeIndicator(attributeId, reportId) {
@@ -629,7 +653,13 @@ async function removeIndicator(attributeId, reportId) {
 
   const row = tag.closest('.ioc-row');
   tag.remove();
-  if (row && !row.querySelector('.mod-ioc-tag')) row.remove();
+  if (row && !row.querySelector('.ioc')) row.remove();
+
+  const report = reports.find(r => r.id === reportId);
+  if (!report) return;
+  report.attributes = report.attributes.filter(a => a.id !== attributeId);
+  const count = document.getElementById(`ioc-count-${reportId}`);
+  if (count) count.textContent = report.attributes.length;
 }
 
 async function dismiss(id) {
@@ -651,11 +681,10 @@ async function dismiss(id) {
     return;
   }
 
-  animateCardOut(id, 'Dismissed.');
-  adjustCount(activeTab, -1);
+  finishReport(id, 'Dismissed.');
 }
 
-// ── Card helpers ───────────────────────────────────────────────────────────────
+// ── Report helpers ──────────────────────────────────────────────────────────────
 
 function setCardBusy(id, busy) {
   document.getElementById(`card-${id}`)?.querySelectorAll('button').forEach(b => { b.disabled = busy; });
@@ -665,37 +694,21 @@ function setCardStatus(id, msg, ok) {
   const el = document.getElementById(`status-${id}`);
   if (!el) return;
   el.textContent = msg;
-  el.style.color = ok ? 'var(--teal)' : 'var(--accent-strong)';
+  el.style.color = ok ? 'var(--green)' : 'var(--red)';
 }
 
-function animateCardOut(id, msg) {
+/** Takes a decided report off the list, leaving the outcome readable for a moment. */
+function finishReport(id, msg) {
   setCardStatus(id, msg, true);
-  const card = document.getElementById(`card-${id}`);
-  if (!card) return;
+  reports = reports.filter(r => r.id !== id);
+  updateReportCounts();
   setTimeout(() => {
-    const h = card.offsetHeight;
-    card.style.transition    = 'opacity 350ms ease, max-height 420ms ease, margin 420ms ease, padding 420ms ease';
-    card.style.opacity       = '0';
-    card.style.maxHeight     = h + 'px';
-    card.style.overflow      = 'hidden';
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      card.style.maxHeight    = '0';
-      card.style.marginBottom = '0';
-      card.style.paddingTop   = '0';
-      card.style.paddingBottom = '0';
-      setTimeout(() => card.remove(), 440);
-    }));
+    const card = document.getElementById(`card-${id}`);
+    if (!card) return;
+    const table = card.closest('table');
+    card.remove();
+    if (!table.querySelector('tbody')) renderView();
   }, 1400);
-}
-
-function adjustCount(tab, delta) {
-  const isUnreviewed = tab === 'unreviewed';
-  const statId = isUnreviewed ? 'stat-unreviewed' : 'stat-community';
-  const tabId  = isUnreviewed ? 'tab-count-unreviewed' : 'tab-count-community';
-  for (const id of [statId, tabId]) {
-    const el = document.getElementById(id);
-    if (el) el.textContent = Math.max(0, parseInt(el.textContent) + delta);
-  }
 }
 
 // ── Utilities ──────────────────────────────────────────────────────────────────

@@ -28,7 +28,7 @@ The stack is intentionally minimal: a static front end hosted on Netlify, backed
 │  ├─ help.html       — "I've been scammed" steps (US)                │
 │  ├─ about.html, privacy.html                                        │
 │  ├─ iocs.html / iocs.js — public list of approved indicators        │
-│  ├─ admin.html / admin.js — moderation queue                        │
+│  ├─ admin.html / .js / .css — admin page                            │
 │  └─ styles.css, fonts/ (self-hosted)                                │
 └──────────────────────┬──────────────────────────────────────────────┘
                        │  Supabase JS SDK (browser)
