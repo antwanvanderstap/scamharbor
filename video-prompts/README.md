@@ -45,3 +45,15 @@ Edit `_style.md` (voice, palette, rules), then rebuild the nine files:
     python3 scripts/build-video-prompts.py .
 
 If a guide on the site changes, the same command refreshes the prompt.
+
+## Making a video from real reports
+
+`scripts/misp-video-prompt.py` pairs reports from MISP with one of the guides above. The reports give the
+story, the guide gives the facts. Run it from the project folder, on a computer that can `ssh` to the server:
+
+    python3 scripts/misp-video-prompt.py --list
+    python3 scripts/misp-video-prompt.py --events 4,6 --guide 07 --name stranger-texts
+
+The prompt is saved in `video-prompts/from-misp/`. It removes links, addresses, numbers and the names listed in
+`video-prompts/private-names.txt`, but it can miss things. **Read every prompt before you paste it.**
+Both are left out of git, because the prompts come from real messages and this repository is public.
