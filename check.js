@@ -3,6 +3,10 @@
 const SUPABASE_URL      = 'https://fahdvfrhwgyymmzhrmay.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZhaGR2ZnJod2d5eW1temhybWF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU1OTcwMjcsImV4cCI6MjA5MTE3MzAyN30.69apD0eJ4Yw6hD925kLWL_V1MRSr6JdslYy05bj9GeE';
 
+// Cloudflare Turnstile, the "I'm a human" check on the report form. This key is
+// public; its secret half lives in Supabase as TURNSTILE_SECRET_KEY.
+const TURNSTILE_SITE_KEY = '0x4AAAAAAHC7qvEMO2VcjZ6A';
+
 // Lazy init — keeps the form working even if credentials aren't set yet
 let _db = null;
 function getDb() {
@@ -1576,8 +1580,65 @@ function submitFormHTML() {
           <p>Remove your own name, email and phone number first: choose “Edit message” at the top of this page. <a href="./privacy.html#reports" target="_blank" rel="noopener">How we handle reports</a></p>
         </div>
       </div>
+      <div id="human-check" class="human-check"></div>
       <button id="submit-report-btn" class="button button-primary" type="button" aria-describedby="submit-terms">Submit report</button>
       <div id="submit-status" aria-live="polite"></div>`;
+}
+
+// The "I'm a human" check. Cloudflare's script is only loaded once its
+// place in the form scrolls into view, so checking a message never contacts them.
+const TURNSTILE_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+let _turnstile = null;
+let humanWidget = null;
+let humanToken = '';
+
+function loadTurnstile() {
+  _turnstile ??= new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = TURNSTILE_SRC;
+    script.onload = () => resolve(window.turnstile);
+    script.onerror = () => { _turnstile = null; script.remove(); reject(new Error('turnstile_load')); };
+    document.head.append(script);
+  });
+  return _turnstile;
+}
+
+function setUpHumanCheck() {
+  humanToken = '';
+  if (humanWidget !== null) { window.turnstile?.remove(humanWidget); humanWidget = null; }
+  const box = document.getElementById('human-check');
+  const observer = new IntersectionObserver((entries) => {
+    if (!entries.some(e => e.isIntersecting)) return;
+    observer.disconnect();
+    showHumanCheck(box);
+  });
+  observer.observe(box);
+}
+
+async function showHumanCheck(box) {
+  try {
+    const turnstile = await loadTurnstile();
+    if (!box.isConnected) return;   // another message was checked meanwhile
+    box.replaceChildren();
+    humanWidget = turnstile.render(box, {
+      sitekey: TURNSTILE_SITE_KEY,
+      theme: 'light',
+      callback: (token) => { humanToken = token; document.getElementById('human-check-missing')?.remove(); },
+      'expired-callback': () => { humanToken = ''; },
+      'error-callback': () => { humanToken = ''; }
+    });
+  } catch (err) {
+    console.error('Human check error:', err);
+    if (!box.isConnected) return;
+    box.innerHTML = `<p class="submit-error">The “I’m a human” check didn’t load. An ad blocker or your connection may be stopping it. <button type="button" class="button button-secondary">Try again</button></p>`;
+    box.querySelector('button').addEventListener('click', () => showHumanCheck(box));
+  }
+}
+
+// A token works once, so a failed attempt needs a new one
+function resetHumanCheck() {
+  humanToken = '';
+  if (humanWidget !== null) window.turnstile?.reset(humanWidget);
 }
 
 // "Payment fraud: urgency, money request". Built only from our own labels, so
@@ -1676,6 +1737,7 @@ function renderResult(risk, signals, category, text, imageOnly, aiPending) {
   reportFindings = { category, signals };
   if (risk !== 'low') {
     prefillReport();
+    setUpHumanCheck();
     document.getElementById('submit-report-btn')
       .addEventListener('click', () => handleSubmit(text, signals));
   } else {
@@ -1687,6 +1749,7 @@ function renderResult(risk, signals, category, text, imageOnly, aiPending) {
       section.innerHTML = submitFormHTML();
       checkResult.appendChild(section);
       prefillReport();
+      setUpHumanCheck();
       document.getElementById('submit-report-btn')
         .addEventListener('click', () => handleSubmit(text, []));
     });
@@ -1708,6 +1771,11 @@ async function handleSubmit(messageText, detectedSignals) {
     return;
   }
 
+  if (!humanToken) {
+    statusEl.innerHTML = `<p class="submit-error" id="human-check-missing">Please complete the “I’m a human” check above the button first.</p>`;
+    return;
+  }
+
   // Determine platform from sender selection if not overridden
   const senderPlatform = document.getElementById('sender-platform')?.value;
   const effectivePlatform = platform || senderPlatform || selectedType?.label || null;
@@ -1726,19 +1794,26 @@ async function handleSubmit(messageText, detectedSignals) {
 
   try {
     const categoryId = await categoryIdFromSlug(categorySlug);
-    const { data: reportId, error: rpcError } = await getDb()
-      .rpc('submit_report', {
-        p_title:           hideOwnAddresses(title),
-        p_message_text:    messageText || null,
-        p_platform:        effectivePlatform,
-        p_category_id:     categoryId,
-        p_share_community: true,   // agreed to by submitting, see submitFormHTML()
-        p_share_misp:      shareMisp,
-        p_consent_at:      new Date().toISOString(),
-        p_signals:         detectedSignals
-      });
-
-    if (rpcError) throw rpcError;
+    const { data, error } = await getDb().functions.invoke('submit-report', {
+      body: {
+        token: humanToken,
+        // Publication is agreed to by submitting, see submitFormHTML()
+        report: {
+          title:        hideOwnAddresses(title),
+          message_text: messageText || null,
+          platform:     effectivePlatform,
+          category_id:  categoryId,
+          share_misp:   shareMisp,
+          signals:      detectedSignals
+        }
+      }
+    });
+    if (error) {
+      let code = 'failed';
+      try { code = (await error.context?.json())?.error ?? code; } catch { /* keep default */ }
+      throw new Error(code);
+    }
+    const reportId = data.id;
 
     // Store indicators: everything found in the text, plus who sent it
     const rows = indicatorRows(messageText).map(r => ({ ...r, report_id: reportId }));
@@ -1755,17 +1830,20 @@ async function handleSubmit(messageText, detectedSignals) {
   } catch (err) {
     console.error('Submit error:', err);
     statusEl.innerHTML = `<p class="submit-error">${submitErrorText(err)}</p>`;
+    resetHumanCheck();
     submitBtn.disabled = false;
     submitBtn.textContent = 'Submit report';
   }
 }
 
-// submit_report() refuses with PT429 when a limit is reached (migration 011)
+// Error codes come from the submit-report function
 function submitErrorText(err) {
-  if (err?.code !== 'PT429') return 'Something went wrong. Please try again.';
-  return err.message === 'daily_limit'
-    ? 'Your report was not sent. We have received more reports today than we can review. Please try again tomorrow.'
-    : 'Your report was not sent. We have received several reports from your connection in the past hour. Please try again in an hour.';
+  const messages = {
+    not_verified: 'Your report was not sent. We couldn’t confirm that you’re a human. Please do the check again and resubmit.',
+    daily_limit:  'Your report was not sent. We have received more reports today than we can review. Please try again tomorrow.',
+    rate_limited: 'Your report was not sent. We have received several reports from your connection in the past hour. Please try again in an hour.'
+  };
+  return messages[err?.message] ?? 'Something went wrong. Please try again.';
 }
 
 // The sender typed in step 2 (or read from an uploaded email)

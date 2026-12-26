@@ -723,6 +723,7 @@ body.showing-result .check-hero { display: none; }
 .consent-info { display: grid; gap: 0.5rem; margin: 0.4rem 0 0 calc(22px + 0.75rem); color: var(--muted); }
 .consent-info p, .consent-terms p { margin: 0; }
 .consent-terms { display: grid; gap: 0.5rem; }
+.human-check { min-height: 65px; }
 .submit-success { margin: 0; font-weight: 600; color: var(--teal); }
 .submit-error { margin: 0; font-weight: 600; color: var(--accent-strong); }
 

@@ -63,6 +63,7 @@ The stack is intentionally minimal: a static front end hosted on Netlify, backed
 │  │  Edge Functions  (Deno / TypeScript)                        │   │
 │  │  ├─ enrich-iocs       — URLhaus proxy for IOC lookups       │   │
 │  │  ├─ analyse-message   — Claude Haiku 5.5 second opinion     │   │
+│  │  ├─ submit-report     — bot check, then stores a report     │   │
 │  │  ├─ misp-feed         — MISP-compatible JSON threat feed    │   │
 │  │  └─ ioc-feed          — indicator feed (JSON / CSV / text)  │   │
 │  └─────────────────────────────────────────────────────────────┘   │
@@ -98,10 +99,11 @@ Browser
 ```
 Browser
   └─ User fills check form and clicks "Submit report"
-  └─ getDb().rpc("submit_report", { ...fields })
-       └─ submit_report() SECURITY DEFINER PostgreSQL function
+  └─ POST /functions/v1/submit-report  { Turnstile token, report }
+       └─ Edge Function → Cloudflare siteverify (bad token → HTTP 403)
+       └─ submit_report_checked() → submit_report()  (service role only)
             ├─ Rate limit: 5 an hour per visitor, 200 a day in total
-            │    (moderators exempt; over the limit → HTTP 429, code PT429)
+            │    (over the limit → HTTP 429, code PT429)
             ├─ INSERT INTO reports
             ├─ INSERT INTO signals  (one row per matched signal)
             └─ Returns new report id
@@ -155,7 +157,8 @@ External MISP instance (or curl)
 |---|---|
 | Database access | Row Level Security (RLS) on all tables |
 | Anonymous read | Only `confidence = moderator_confirmed` rows are publicly readable |
-| Anonymous write | Reports and signals only via `submit_report()` (SECURITY DEFINER); there are no INSERT policies on `reports`, `signals` or `report_media`, so the rate limit and the review step can't be skipped. Indicators can be added to a new, unreviewed report |
+| Anonymous write | Reports and signals only via the `submit-report` Edge Function; there are no INSERT policies on `reports`, `signals` or `report_media`, so the rate limit and the review step can't be skipped. Indicators can be added to a new, unreviewed report |
+| Bot check | The report form shows Cloudflare Turnstile. The `submit-report` Edge Function verifies the token, then calls `submit_report_checked()` with the service role. Visitors can't call `submit_report()` themselves (migration 013) |
 | Rate limiting | Visitors are counted by a salted hash of their IP address (`private.visitor_hash()`), never the address itself. Limits are set at the top of `submit_report()` in migration 011 |
 | Moderator access | Authenticated role with additional RLS policies (mod_read_all, mod_update) |
 | API key | Supabase anon key is public by design — safe because RLS enforces all access rules |
