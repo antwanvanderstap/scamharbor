@@ -6,3 +6,7 @@ Thumbs.db
 .vscode/
 node_modules/
 .netlify/
+
+# Made from real reports; this repository is public
+video-prompts/from-misp/
+video-prompts/private-names.txt
