@@ -1482,6 +1482,12 @@ function updateResultWithAi(ai) {
   } else {
     settlePendingBanner('Risk assessment');
   }
+
+  reportFindings = {
+    category: ai.category || reportFindings.category,
+    signals:  ai.signals?.length ? ai.signals : reportFindings.signals
+  };
+  prefillReport();
 }
 
 // ── Verdict banner ────────────────────────────────────────────────────────────
@@ -1523,6 +1529,89 @@ function settlePendingBanner(eyebrow) {
   if (banner?.dataset.pending) setBanner(banner, banner.dataset.risk, { eyebrow });
 }
 
+// ── Report form ───────────────────────────────────────────────────────────────
+// What the check found, used to fill in the report form for the visitor
+let reportFindings = { category: null, signals: [] };
+
+function submitFormHTML() {
+  const options = (items) => items.map(([value, name]) => `<option value="${value}">${name}</option>`).join('');
+  return `
+      <p class="eyebrow">Report to community</p>
+      <p class="result-row-label">Help warn others by submitting this. We filled in what we could from the check above, so change anything that isn’t right.</p>
+      <div class="submit-fields">
+        <label class="submit-label">
+          Title
+          <input id="submit-title" class="submit-input" type="text" maxlength="255" placeholder="Brief description of the scam" />
+        </label>
+        <div class="submit-row">
+          <label class="submit-label">
+            Platform
+            <select id="submit-platform" class="submit-select">
+              <option value="">Select platform</option>
+              ${options(PLATFORMS.map(p => [p, p]))}
+            </select>
+          </label>
+          <label class="submit-label">
+            Category
+            <select id="submit-category" class="submit-select">
+              <option value="">Select category</option>
+              ${options(SUBMIT_CATEGORIES.map(c => [c.slug, c.name]))}
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="consent-block">
+        <div class="consent-option">
+          <label class="consent-label">
+            <input type="checkbox" id="share-misp" aria-describedby="share-misp-info" />
+            <span>Also share the full report with security teams (optional)</span>
+          </label>
+          <div class="consent-info" id="share-misp-info">
+            <p>Security teams use shared threat feeds to recognize and block scams. If you tick this, the approved report is also added to our public feed in MISP format, a common standard for sharing threats.</p>
+            <p>It includes the title, the full message, where you received it, the type of scam, the warning signs, and the links, addresses and numbers in it. Once others have copied it from the feed, we can’t take those copies back.</p>
+          </div>
+        </div>
+        <div class="consent-terms" id="submit-terms">
+          <p><strong>By submitting, you agree</strong> that we publish this report on Scam Harbor after a moderator has reviewed it. The message is shown as you entered it. The links, addresses and numbers in it also appear in our public <a href="./iocs.html" target="_blank" rel="noopener">indicator list and feed</a>.</p>
+          <p>Remove your own name, email and phone number first: choose “Edit message” at the top of this page. <a href="./privacy.html#reports" target="_blank" rel="noopener">How we handle reports</a></p>
+        </div>
+      </div>
+      <button id="submit-report-btn" class="button button-primary" type="button" aria-describedby="submit-terms">Submit report</button>
+      <div id="submit-status" aria-live="polite"></div>`;
+}
+
+// "Payment fraud: urgency, money request". Built only from our own labels, so
+// nothing personal from the message can end up in a published title.
+function suggestedTitle({ category, signals }) {
+  const signs = signals.slice(0, 3).map(s => /^[A-Z]{2}/.test(s) ? s : s[0].toLowerCase() + s.slice(1)).join(', ');
+  if (category) return signs ? `${category}: ${signs}` : category;
+  return signs && signs[0].toUpperCase() + signs.slice(1);
+}
+
+function suggestedPlatform() {
+  const chosen = document.getElementById('sender-platform')?.value;
+  return chosen || { email: 'Email', sms: 'SMS', other: 'Other' }[selectedType?.id] || '';
+}
+
+// Runs when the form appears and again when the AI check finishes. A field the
+// visitor has changed is left alone.
+function prefillReport() {
+  if (!document.getElementById('submit-section')) return;
+  if (document.getElementById('submit-report-btn').disabled) return;   // already sent, or on its way
+
+  const fill = (id, value) => {
+    const el = document.getElementById(id);
+    if (!value || el.value !== (el.dataset.suggested ?? '')) return;
+    // Step 2 offers a few apps that are not in this list, such as Tinder
+    if (el.options && ![...el.options].some(o => o.value === value)) el.add(new Option(value, value));
+    el.value = value;
+    el.dataset.suggested = value;
+  };
+  fill('submit-title', suggestedTitle(reportFindings));
+  fill('submit-platform', suggestedPlatform());
+  fill('submit-category', SUBMIT_CATEGORIES.find(c => c.name === reportFindings.category)?.slug);
+}
+
 // ── Render result ─────────────────────────────────────────────────────────────
 function renderResult(risk, signals, category, text, imageOnly, aiPending) {
   // data-risk always holds what the rules found; "pending" is only how it looks
@@ -1538,50 +1627,7 @@ function renderResult(risk, signals, category, text, imageOnly, aiPending) {
       <p class="result-summary" style="margin:0">We couldn't read the words in your screenshot. Choose "Edit message" and type what it says into the message box. Even a few lines is enough for the checker to identify red flags.</p>
     </div>` : '';
 
-  const platformOptions = PLATFORMS.map(p => `<option value="${p}">${p}</option>`).join('');
-  const categoryOptions = SUBMIT_CATEGORIES.map(c =>
-    `<option value="${c.slug}" ${category === c.name ? 'selected' : ''}>${c.name}</option>`
-  ).join('');
-
-  const submitSection = risk === 'low' ? '' : `
-    <div class="submit-section" id="submit-section">
-      <p class="eyebrow">Report to community</p>
-      <p class="result-row-label" style="margin:0 0 0.8rem">Help warn others by submitting this. It goes into a moderation queue and is only published after review.</p>
-      <div class="submit-fields">
-        <label class="submit-label">
-          Title
-          <input id="submit-title" class="submit-input" type="text" maxlength="255" placeholder="Brief description of the scam" />
-        </label>
-        <div class="submit-row">
-          <label class="submit-label">
-            Platform
-            <select id="submit-platform" class="submit-select">
-              <option value="">Select platform</option>
-              ${platformOptions}
-            </select>
-          </label>
-          <label class="submit-label">
-            Category
-            <select id="submit-category" class="submit-select">
-              <option value="">Select category</option>
-              ${categoryOptions}
-            </select>
-          </label>
-        </div>
-      </div>
-      <div class="consent-block">
-        <label class="consent-label">
-          <input type="checkbox" id="share-community" />
-          <span>Publish this report on Scam Harbor after a moderator has reviewed it. The message text is shown as you entered it, so remove your own name, email and phone number first.</span>
-        </label>
-        <label class="consent-label">
-          <input type="checkbox" id="share-misp" />
-          <span>Share the message and the links, addresses and numbers in it with security teams, through our public MISP threat feed, after a moderator has reviewed it.</span>
-        </label>
-      </div>
-      <button id="submit-report-btn" class="button button-primary" type="button">Submit report</button>
-      <div id="submit-status" aria-live="polite"></div>
-    </div>`;
+  const submitSection = risk === 'low' ? '' : `<div class="submit-section" id="submit-section">${submitFormHTML()}</div>`;
 
   const checkedText = hideOwnAddresses(text).trim();
   const attachmentNote = parsedEmlData?.attachmentFindings?.length ? `
@@ -1627,35 +1673,20 @@ function renderResult(risk, signals, category, text, imageOnly, aiPending) {
     enrichIOCs(iocs, checkResult);
   }
 
+  reportFindings = { category, signals };
   if (risk !== 'low') {
+    prefillReport();
     document.getElementById('submit-report-btn')
       .addEventListener('click', () => handleSubmit(text, signals));
   } else {
     document.getElementById('override-btn').addEventListener('click', () => {
       document.getElementById('override-btn').closest('.result-override').remove();
-      const platformOptions = PLATFORMS.map(p => `<option value="${p}">${p}</option>`).join('');
-      const categoryOptions = SUBMIT_CATEGORIES.map(c => `<option value="${c.slug}">${c.name}</option>`).join('');
       const section = document.createElement('div');
       section.className = 'submit-section';
       section.id = 'submit-section';
-      section.innerHTML = `
-        <p class="eyebrow">Report to community</p>
-        <p class="result-row-label" style="margin:0 0 0.8rem">Help warn others by submitting this. It goes into a moderation queue and is only published after review.</p>
-        <div class="submit-fields">
-          <label class="submit-label">Title<input id="submit-title" class="submit-input" type="text" maxlength="255" placeholder="Brief description of the scam" /></label>
-          <div class="submit-row">
-            <label class="submit-label">Platform<select id="submit-platform" class="submit-select"><option value="">Select platform</option>${platformOptions}</select></label>
-            <label class="submit-label">Category<select id="submit-category" class="submit-select"><option value="">Select category</option>${categoryOptions}</select></label>
-          </div>
-        </div>
-        <div class="consent-block">
-          <label class="consent-label"><input type="checkbox" id="share-community" /><span>Publish this report on Scam Harbor after a moderator has reviewed it. The message text is shown as you entered it, so remove your own name, email and phone number first.</span></label>
-          <label class="consent-label"><input type="checkbox" id="share-misp" /><span>Share the message and the links, addresses and numbers in it with security teams, through our public MISP threat feed, after a moderator has reviewed it.</span></label>
-        </div>
-        <button id="submit-report-btn" class="button button-primary" type="button">Submit report</button>
-        <div id="submit-status" aria-live="polite"></div>
-      `;
+      section.innerHTML = submitFormHTML();
       checkResult.appendChild(section);
+      prefillReport();
       document.getElementById('submit-report-btn')
         .addEventListener('click', () => handleSubmit(text, []));
     });
@@ -1669,16 +1700,11 @@ async function handleSubmit(messageText, detectedSignals) {
   const title          = document.getElementById('submit-title').value.trim();
   const platform       = document.getElementById('submit-platform').value;
   const categorySlug   = document.getElementById('submit-category').value;
-  const shareCommunity = document.getElementById('share-community').checked;
   const shareMisp      = document.getElementById('share-misp').checked;
 
   if (!title) {
     statusEl.innerHTML = `<p class="submit-error">Please add a title before submitting.</p>`;
     document.getElementById('submit-title').focus();
-    return;
-  }
-  if (!shareCommunity && !shareMisp) {
-    statusEl.innerHTML = `<p class="submit-error">Please select at least one sharing option.</p>`;
     return;
   }
 
@@ -1706,7 +1732,7 @@ async function handleSubmit(messageText, detectedSignals) {
         p_message_text:    messageText || null,
         p_platform:        effectivePlatform,
         p_category_id:     categoryId,
-        p_share_community: shareCommunity,
+        p_share_community: true,   // agreed to by submitting, see submitFormHTML()
         p_share_misp:      shareMisp,
         p_consent_at:      new Date().toISOString(),
         p_signals:         detectedSignals

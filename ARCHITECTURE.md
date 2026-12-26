@@ -159,7 +159,7 @@ External MISP instance (or curl)
 | Rate limiting | Visitors are counted by a salted hash of their IP address (`private.visitor_hash()`), never the address itself. Limits are set at the top of `submit_report()` in migration 011 |
 | Moderator access | Authenticated role with additional RLS policies (mod_read_all, mod_update) |
 | API key | Supabase anon key is public by design — safe because RLS enforces all access rules |
-| Consent | `share_community` and `share_misp` boolean flags stored per report; MISP feed only includes opt-in rows |
+| Consent | Submitting a report means agreeing to publication, so the form always sends `share_community = true`. `share_misp` is an optional checkbox; the MISP feed only includes opt-in rows |
 | PDF / screenshot reading | Text is extracted in the browser (pdf.js for PDFs, Tesseract.js OCR for screenshots and scanned pages). Files are never uploaded, only their text if a report is submitted |
 
 ---
