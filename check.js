@@ -40,7 +40,8 @@ const MESSAGE_TYPES = [
       title: 'How to export your email as a file',
       steps: [
         { app: 'Gmail',       instruction: 'Open the email → click ⋮ (More options) → <strong>Download message</strong> → upload the .eml file' },
-        { app: 'Outlook',     instruction: 'Open the email → File → <strong>Save As</strong> → save as <em>Outlook Template (.oft)</em> or drag the email to your desktop to get a .msg file' },
+        { app: 'Outlook (new version or website)', instruction: 'Open the email → click ⋯ (More actions) → <strong>Save as</strong> → if asked, choose <em>EML</em> → upload the .eml file' },
+        { app: 'Outlook (classic, with a File menu)', instruction: 'Open the email → File → <strong>Save As</strong> → set “Save as type” to <em>HTML</em> → upload the .htm file. Outlook Template (.oft) and Outlook Message (.msg) files won’t work here' },
         { app: 'Apple Mail',  instruction: 'Select the email → File → <strong>Save As</strong> → Format: Raw Message Source → saves as .eml' },
         { app: 'Thunderbird', instruction: 'Right-click the email → <strong>Save As</strong> → saves as .eml' }
       ]
